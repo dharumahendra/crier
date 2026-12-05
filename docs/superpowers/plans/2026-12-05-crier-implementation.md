@@ -63,16 +63,16 @@ D:\Projects\crier\
 
 ### T0.2 Toolchain (WSL Ubuntu)
 Program dibangun di WSL karena `cargo build-sbf` tidak berjalan baik di Windows native.
-- [ ] Di WSL: pasang Rust (rustup), Solana CLI **3.0.14** (installer resmi Anza `https://release.anza.xyz`), Anchor **1.0.1** via `avm`.
-- [ ] Verifikasi: `solana --version`, `anchor --version`, `cargo build-sbf --version`.
-- [ ] Jika platform-tools gagal karena versi glibc di Ubuntu 20.04, pasang distro WSL Ubuntu 24.04 dan ulangi. Catat hasilnya di `docs/setup.md`.
-- [ ] Buat keypair dev (`~/.config/solana/crier-dev.json`), isi devnet SOL lewat faucet pm-AMM / faucet.solana.com. **Jangan** commit keypair.
+- [x] Di WSL: pasang Rust (rustup), Solana CLI **3.0.14** (installer resmi Anza `https://release.anza.xyz`), Anchor **1.0.1** via `avm`.
+- [x] Verifikasi: `solana --version`, `anchor --version`, `cargo build-sbf --version`.
+- [x] Jika platform-tools gagal karena versi glibc di Ubuntu 20.04, pasang distro WSL Ubuntu 24.04 dan ulangi. Catat hasilnya di `docs/setup.md`. (20.04 gagal: GLIBC_2.34 → pakai Ubuntu 24.04.)
+- [ ] Buat keypair dev (`~/.config/solana/crier-dev.json`), isi devnet SOL lewat faucet pm-AMM / faucet.solana.com. **Jangan** commit keypair. (Keypair `EDdHdMPdEExj7rV5QLs3LkN6AjjkVtkgaBMewgGUWDZd` + 1.000 mUSDC sudah ada; SOL devnet belum, airdrop kena rate limit.)
 
 ### T0.3 Fixture dari devnet
-- [ ] `solana program dump -u devnet GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y tests/fixtures/pm_amm.so`
-- [ ] Sama untuk `metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s` → `token_metadata.so`, `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ` → `pyth_receiver.so`.
-- [ ] `solana account -u devnet 7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE --output json > tests/fixtures/sol_feed.json` (dan BTC).
-- [ ] Salin IDL pm-AMM ke `idls/pm_amm.json` (dari repo `sparkfun-labs/pm-amm` folder `idl/`, atau `anchor idl fetch` jika tersedia on-chain).
+- [x] `solana program dump -u devnet GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y tests/fixtures/pm_amm.so`
+- [x] Sama untuk `metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s` → `token_metadata.so`, `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ` → `pyth_receiver.so`.
+- [x] `solana account -u devnet 7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE --output json > tests/fixtures/sol_feed.json` (dan BTC). (Semua lewat `scripts/dump-fixtures.sh`.)
+- [x] Salin IDL pm-AMM ke `idls/pm_amm.json` (dari repo `sparkfun-labs/pm-amm` folder `idl/`, atau `anchor idl fetch` jika tersedia on-chain).
 - [ ] Mint mUSDC lokal di LiteSVM: buat mint dengan alamat mUSDC lewat `set_account` (data mint dengan mint authority test) supaya builder TS dan program memakai alamat yang sama.
 
 ### T0.4 Spike: CPI dengan PDA authority di LiteSVM
