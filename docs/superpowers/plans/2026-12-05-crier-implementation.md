@@ -154,17 +154,18 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
 ## Fase 2 · Paket `core` (Min 6 Des malam)
 
 ### T2.1 Konstanta, PDA, decoder
-- [ ] `constants.ts` (tabel di atas + program ID crier), `pda.ts` (`callerAuthority`, `callerProfile`, `callPda`, `configPda`, ATA off-curve authority), `decode.ts` (decode `Call`, `CallerProfile`, `PriceUpdateV2` dari akun feed).
-- [ ] Vitest. Commit.
+- [x] `constants.ts` (tabel di atas + program ID crier), `pda.ts` (`callerAuthority`, `callerProfile`, `callPda`, `configPda`, ATA off-curve authority), `decode.ts` (decode `Call`, `CallerProfile`, `PriceUpdateV2` dari akun feed). (+ `accounts.ts`: `decodeConfig`, `callPhase` untuk UI; `validate.ts`: cermin cek `create_call` dengan buffer waktu.)
+- [x] Vitest (snapshot akun devnet asli dari smoke). Commit.
 
 ### T2.2 Harga wajar
-- [ ] `fairPrice.ts`: `initialPriceBps({spot, target, endTs, now, sigma, direction})` = Φ(ln(S/K)/(σ√τ)) (Below = 1 − …), clamp 300–9700. Test: S = K → 5000 ±100 (TC-P09), arah konsisten dengan `pricing_check.rs`.
-- [ ] Commit.
+- [x] `fairPrice.ts`: `initialPriceBps({spot, target, endTs, now, sigma, direction})` = Φ(ln(S/K)/(σ√τ)) (Below = 1 − …), clamp 300–9700. Test: S = K → 5000 ±100 (TC-P09), arah konsisten dengan `pricing_check.rs`.
+- [x] Commit.
 
 ### T2.3 Builder transaksi
-- [ ] `buildCreateCallTx({caller, payer, asset, direction, target, endTs, liquidityUsdc, name})`: create-ATA idempotent PDA (payer relayer) + `create_call` + `deposit_liquidity` (via `client.ix.depositLiquidity` dari `@pm-amm/sdk`) + ComputeBudget. `market_id` = u64 acak dari `crypto.getRandomValues`, cek belum terpakai.
-- [ ] `buildResolveIx(call)`, `buildWithdrawFeesIx(caller)`; Back/Fade/jual/claim memakai `client.send.*` / `client.ix.*` pm-AMM (ingat: `send.swap` unit **raw**, `depositLiquidity` unit manusia; kuotasi pakai `0.98 × amountIn`).
-- [ ] Test terhadap LiteSVM atau snapshot akun. Commit.
+- [x] `buildCreateCallIxs({caller, payer, asset, direction, target, endTs, liquidityUsdc, name})`: ComputeBudget 1,4M + `create_call` + create-ATA idempotent PDA (payer relayer) + `deposit_liquidity`. `pickMarketId` = acak 53-bit (aman sebagai number JS), cek PDA market belum terpakai. Target disimpan dalam sen (expo −2), nama default ≤ 32 byte.
+- [x] `buildResolveIx`, `buildMarkStaleIx`, `buildWithdrawFeesIxs`, `buildBuyIxs` (Back/Fade), `buildSettleIxs`, `buildLpExitIxs` (residuals + settle). Semua mengembalikan instruksi (bukan tx) dan tidak memanggil RPC.
+- [x] Test snapshot (13) + `scripts/verify-builders.ts` mensimulasikan semuanya di devnet (create 921k CU/1067 B, swap 697k CU). Commit.
+- **Temuan kuotasi:** reserve pm-AMM tersimpan per `last_accrual_ts`, dan swap meng-accrue dulu. Resep SDK (`estimateSwapOutput` langsung ke reserve) meleset **+31%** di market yang diam berhari-hari, sehingga swap dengan slippage 1% akan selalu gagal (6007). `quoteBuy` meniru `compute_accrual` dan cocok dengan simulasi on-chain < 0,1 bps (18 swap). Kuotasi jual (YES→USDC) belum ada; kerjakan di T3.3 bila fitur jual diambil.
 
 ---
 
