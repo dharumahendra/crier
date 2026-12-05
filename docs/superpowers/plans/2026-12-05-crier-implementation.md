@@ -73,15 +73,15 @@ Program dibangun di WSL karena `cargo build-sbf` tidak berjalan baik di Windows 
 - [x] Sama untuk `metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s` → `token_metadata.so`, `rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ` → `pyth_receiver.so`.
 - [x] `solana account -u devnet 7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE --output json > tests/fixtures/sol_feed.json` (dan BTC). (Semua lewat `scripts/dump-fixtures.sh`.)
 - [x] Salin IDL pm-AMM ke `idls/pm_amm.json` (dari repo `sparkfun-labs/pm-amm` folder `idl/`, atau `anchor idl fetch` jika tersedia on-chain).
-- [ ] Mint mUSDC lokal di LiteSVM: buat mint dengan alamat mUSDC lewat `set_account` (data mint dengan mint authority test) supaya builder TS dan program memakai alamat yang sama.
+- [x] Mint mUSDC lokal di LiteSVM: buat mint dengan alamat mUSDC lewat `set_account` (data mint dengan mint authority test) supaya builder TS dan program memakai alamat yang sama. (pm-AMM menerima mint SPL apa pun; saldo test di-set langsung lewat `set_token_account`.)
 
 ### T0.4 Spike: CPI dengan PDA authority di LiteSVM
 Pola ini sudah terbukti di chain (spec §12.1); spike memastikan **kode kita** benar sebelum membangun di atasnya.
-- [ ] `anchor init`-style skeleton `programs/crier` dengan satu instruksi sementara `spike_create(market_id)` yang: transfer lamport dari `payer` ke PDA `["authority", caller]` → CPI `pm_amm::initialize_market` dengan `invoke_signed`.
-- [ ] Test Rust (LiteSVM): load 3 `.so`, jalankan `spike_create`, lalu `deposit_liquidity` (caller), `swap` (user lain, `creator_usdc` = ATA off-curve PDA), majukan clock melewati `end_ts`, jalankan `spike_resolve` (CPI `resolve_market`).
-- [ ] Assert: `market.authority == pda`, PDA owner = System Program & data 0, ATA PDA menerima 1% dari swap, `market.resolved == true`.
-- [ ] **Gate:** test hijau. Jika gagal setelah 3 jam debug: fallback authority = wallet house + keeper terpusat (spec §4.9), catat di README.
-- [ ] Commit: `test: spike PDA authority CPI into pm-AMM`.
+- [x] `anchor init`-style skeleton `programs/crier` dengan satu instruksi sementara `spike_create(market_id)` yang: transfer lamport dari `payer` ke PDA `["authority", caller]` → CPI `pm_amm::initialize_market` dengan `invoke_signed`.
+- [x] Test Rust (LiteSVM): load 3 `.so`, jalankan `spike_create`, lalu `deposit_liquidity` (caller), `swap` (user lain, `creator_usdc` = ATA off-curve PDA), majukan clock melewati `end_ts`, jalankan `spike_resolve` (CPI `resolve_market`).
+- [x] Assert: `market.authority == pda`, PDA owner = System Program & data 0, ATA PDA menerima 1% dari swap, `market.resolved == true`.
+- [x] **Gate:** test hijau → **GO** (5 Des 2026). Angka terukur: create 143k CU; relayer membayar ±0,041 SOL; metadata 607 B/akun + **protocol fee Metaplex 0,01 SOL per metadata** (2× per market, ikut ditanggung top-up).
+- [x] Commit: `test: spike PDA authority CPI into pm-AMM`.
 
 Petunjuk kode (sesuaikan dengan IDL yang di-generate):
 ```rust
@@ -123,7 +123,7 @@ Untuk semua task: test di `tests/` (LiteSVM). Nomor TC mengacu ke spec §9.1.
 ### T1.4 `create_call`
 Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), `config`, `caller_authority` (PDA tanpa data, `SystemAccount`), `caller_profile` (`init_if_needed`), `call` (`init`, seeds `["call", pm_market]`), `price_account`, semua akun `initialize_market` pm-AMM, program pm-AMM/Metaplex/System/Token, `rent`.
 - [ ] Test dulu: TC-P01, P02, P03, P04, P05, P06, P07, P08 (P1), P28 (top-up), plus `WrongPriceAccount`.
-- [ ] Top-up = Σ rent-exempt (Market 443 B, 2 Mint 82 B, TokenAccount 165 B, 2 Metadata) + rent-exempt 0 B − saldo PDA, dihitung `Rent::get()`. Cocokkan ukuran metadata dengan simulasi; jika berbeda, pakai hasil simulasi dan tulis komentar.
+- [ ] Top-up = Σ rent-exempt (Market 443 B, 2 Mint 82 B, TokenAccount 165 B, 2 × (Metadata ≤ 679 B + fee Metaplex 10.000.000 lamport)) + rent-exempt 0 B − saldo PDA, dihitung `Rent::get()`. Terukur di spike: metadata aktual 607 B; surplus (679−607) tetap tinggal di PDA dan mengurangi top-up call berikutnya. Fungsi `required_authority_lamports` di `instructions/spike.rs` dipindah ke modul bersama.
 - [ ] Implementasi sampai hijau. Commit.
 
 ### T1.5 `resolve_call`
