@@ -1,0 +1,47 @@
+use anchor_lang::prelude::*;
+
+#[error_code]
+pub enum CrierError {
+    #[msg("Pyth price is too old")]
+    StalePrice,
+    #[msg("Feed is not in the allowlist")]
+    FeedNotAllowed,
+    #[msg("Price account is not the configured sponsor feed account")]
+    WrongPriceAccount,
+    #[msg("Expiry is too soon (min 15 minutes)")]
+    EndTooSoon,
+    #[msg("Expiry is too far (max 30 days)")]
+    EndTooFar,
+    #[msg("Target must be within +/-50% of the current price")]
+    TargetOutOfBand,
+    #[msg("Too many open calls for this caller")]
+    TooManyOpenCalls,
+    #[msg("Initial price is out of range or inconsistent with the call")]
+    BadInitialPrice,
+    #[msg("Call has not expired yet")]
+    NotExpired,
+    #[msg("Call is already resolved")]
+    AlreadyResolved,
+    #[msg("Price update is for a different feed")]
+    FeedMismatch,
+    #[msg("Price update is outside the resolution window")]
+    OutsideWindow,
+    #[msg("Price update is not fully verified")]
+    InsufficientVerification,
+    #[msg("Call is not stale")]
+    NotStale,
+    #[msg("Unauthorized")]
+    Unauthorized,
+    #[msg("Arithmetic overflow")]
+    MathOverflow,
+    #[msg("Invalid config")]
+    InvalidConfig,
+    #[msg("Wrong collateral mint")]
+    WrongCollateralMint,
+    #[msg("Call is stale; use the stale path")]
+    CallStale,
+    #[msg("No fees to withdraw")]
+    NoFees,
+    #[msg("Target price must be positive")]
+    InvalidTarget,
+}

@@ -105,16 +105,16 @@ pm_amm::cpi::initialize_market(
 Untuk semua task: test di `tests/` (LiteSVM). Nomor TC mengacu ke spec §9.1.
 
 ### T1.1 State, error, event
-- [ ] `state.rs`: `Config` (+ `FeedEntry { feed_id: [u8;32], symbol: [u8;8], price_account: Pubkey, sigma_bps: u32, max_publish_delay: i64 }`, maks 16), `CallerProfile`, `Call`, enum `Direction`, `CallStatus`, `Outcome`. Field sesuai spec §4.2.
-- [ ] `errors.rs`: `StalePrice, FeedNotAllowed, WrongPriceAccount, EndTooSoon, EndTooFar, TargetOutOfBand, TooManyOpenCalls, BadInitialPrice, NotExpired, AlreadyResolved, FeedMismatch, OutsideWindow, InsufficientVerification, NotStale, Unauthorized`.
-- [ ] `events.rs`: `CallCreated, CallResolved, FeesWithdrawn`.
-- [ ] Commit.
+- [x] `state.rs`: `Config` (+ `FeedEntry { feed_id: [u8;32], symbol: [u8;8], price_account: Pubkey, sigma_bps: u32, max_publish_delay: i64 }`, maks 16), `CallerProfile`, `Call`, enum `Direction`, `CallStatus`, `Outcome`. Field sesuai spec §4.2. (+ `Config.collateral_mint`, `CallerProfile.calls_admin_resolved`, `Call.created_publish_time/initial_price_bps/resolved_expo/resolved_publish_time`.)
+- [x] `errors.rs`: `StalePrice, FeedNotAllowed, WrongPriceAccount, EndTooSoon, EndTooFar, TargetOutOfBand, TooManyOpenCalls, BadInitialPrice, NotExpired, AlreadyResolved, FeedMismatch, OutsideWindow, InsufficientVerification, NotStale, Unauthorized` (+ `MathOverflow, InvalidConfig, WrongCollateralMint, CallStale, NoFees, InvalidTarget`).
+- [x] `events.rs`: `CallCreated, CallResolved, FeesWithdrawn`.
+- [x] Commit.
 
 ### T1.2 Modul harga (fungsi murni, unit test dulu)
-- [ ] `price.rs`: `normalize(price, expo, target_expo) -> Result<i128>` (checked), `outcome(direction, price, target) -> Outcome` (seri = NO), `read_feed(account, feed_entry, now) -> PriceView` yang mengecek owner Pyth Receiver, alamat = `price_account`, `feed_id`, `VerificationLevel::Full`.
-- [ ] `pricing_check.rs`: validasi `initial_price_bps` (300–9700 + konsistensi arah, spec §4.4).
-- [ ] Unit test: TC-P11–P14, P21 (eksponen beda), nilai ekstrem overflow, aturan konsistensi arah.
-- [ ] Commit.
+- [x] `price.rs`: `normalize(price, expo, target_expo) -> Result<i128>` (checked), `outcome(direction, price, target) -> Outcome` (seri = NO), `read_feed(account, feed_entry, now) -> PriceView` yang mengecek owner Pyth Receiver, alamat = `price_account`, `feed_id`, `VerificationLevel::Full`. (Nama aktual: `to_common_expo`, `outcome`, `read_price`; `pyth-solana-receiver-sdk` 2.0.0 kompatibel anchor 1.x.)
+- [x] `pricing_check.rs`: validasi `initial_price_bps` (300–9700 + konsistensi arah, spec §4.4).
+- [x] Unit test: TC-P11–P14, P21 (eksponen beda), nilai ekstrem overflow, aturan konsistensi arah.
+- [x] Commit.
 
 ### T1.3 `init_config` / `update_config`
 - [ ] Test TC-P24 (non-admin ditolak) + happy path.
