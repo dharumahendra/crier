@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Rust / Anchor build output
+target/
+.anchor/
+test-ledger/
+**/*.rs.bk
+
+# Next.js / build
+.next/
+out/
+dist/
+*.tsbuildinfo
+.vercel/
+
+# Environment and secrets (never commit keys)
+.env
+.env.*
+!.env.example
+*.keypair.json
+*-keypair.json
+keypair*.json
+id.json
+crier-dev.json
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log

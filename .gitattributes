@@ -1,0 +1,6 @@
+# Normalize line endings so files work in both Windows and WSL
+* text=auto eol=lf
+*.so binary
+*.png binary
+*.jpg binary
+*.ico binary
