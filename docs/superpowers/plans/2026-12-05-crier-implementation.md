@@ -145,8 +145,9 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
   - Temuan: devnet (Agave 4.5) mengaktifkan **SIMD-0500**, sehingga deploy baru wajib **SBPFv3**. Build `cargo build-sbf --arch v3 --tools-version v1.58`, test LiteSVM 0.18.3, deploy dengan CLI Agave 4.3.2 (detail di `docs/setup.md`). Deploy slot 529.795.482, biaya ±1,01 SOL.
 - [x] Skrip `scripts/init-config.ts`: SOL (delay 75 s), BTC (delay 150 s), `max_create_age` 180, `fee_split_bps` 2000, `void_after` 86400, `max_open_calls` 10, `sigma_bps` dari realized vol 30 hari (hitung sekali, tulis nilai di skrip). → SOL 8367, BTC 7803 (di `packages/core/src/constants.ts`). Config `8XFkeHmv…` admin terverifikasi.
 - Catatan T2.3: tx create (create_call + ATA + deposit) = **1156/1232 B** dan **777k CU**. Margin byte tipis, jadi nama market harus pendek; jika butuh instruksi tambahan, pakai address lookup table.
-- [ ] Skrip `scripts/smoke-devnet.ts`: buat call SOL 16 menit → swap kecil → tunggu → resolve → claim. Simpan signature di `docs/devnet-smoke.md`.
-- [ ] **Gate:** smoke sukses di devnet. Commit.
+- [x] Skrip `scripts/smoke-devnet.ts`: buat call SOL 16 menit → swap kecil → tunggu → resolve → claim. Simpan signature di `docs/devnet-smoke.md`.
+- [x] **Gate:** smoke sukses di devnet (5 Des 2026 23:22 WIB). Create + deposit 1 tx (relayer 0,030 SOL), creator fee 1% masuk ATA PDA, feed publish 23 s setelah `end_ts` (window 75 s) → resolve YES permissionless, settle, withdraw 80/20, LP residual. Commit.
+  - Catatan T3.3: `claim_lp_residuals` mengirim token YES/NO ke caller, jadi caller perlu `claim_winnings` sesudahnya untuk mengubah sisi menang menjadi mUSDC. UI "tarik sisa LP" = residuals + settle dalam satu tx.
 
 ---
 
