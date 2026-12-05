@@ -29,7 +29,10 @@ Pembeda: **lapisan sosial**, yaitu call milik orang tertentu, fee ke caller, dan
   - ETH/JUP terlalu jarang di devnet, JTO/BONK/WIF basi → **aset MVP hanya SOL & BTC**.
 - dial.to mati (503) → Blinks P2. Distribusi: link + kartu OG + deeplink Solflare `https://solflare.com/ul/v1/browse/<url>?ref=<ref>`.
 - Phoenix: halaman market `https://www.phoenix.trade/<SYMBOL>`, data `GET https://perp-api.phoenix.trade/exchange/markets`.
-- SDK pm-AMM: `send.swap`/`send.redeemPair` pakai unit **raw** (6 dp), `send.*` lain unit manusia. Satu salinan `@solana/web3.js` saja. Kuotasi swap pakai `0.98 × amountIn`.
+- SDK pm-AMM: `send.swap`/`send.redeemPair` pakai unit **raw** (6 dp), `send.*` lain unit manusia. Satu salinan `@solana/web3.js` saja. Kuotasi swap pakai `0.98 × amountIn` **dan wajib meniru accrue** (`quoteBuy` di `packages/core/src/quote.ts`): reserve tersimpan per `last_accrual_ts`, dan resep SDK mentah meleset ±31% di market yang lama diam.
+- **Devnet hanya menerima deploy SBPFv3** (SIMD-0500 aktif). Build `cargo build-sbf --arch v3 --tools-version v1.58`, test LiteSVM 0.18.3, deploy dengan CLI Agave 4.3.2. Semua lewat `scripts/wsl-anchor.sh` dan `scripts/wsl-deploy.sh` (detail di `docs/setup.md`).
+- Deploy devnet: program `H4LQaHTtecbi9vJ5MCuEb4ZKJqfZFcsKGsP9utXgSd8r`, Config `8XFkeHmvtPZWrUTXehnpkruQtSMaC2FGZiz6Z3dr79Qd`. Kunci (WSL `~/.config/solana/`): `crier-dev` (admin + upgrade authority, tidak pernah di server), `crier-relayer` (fee payer create, tanpa token), `crier-keeper` (resolve + house call).
+- Tx create (create_call + ATA + deposit) ±1067–1156 B dari 1232 dan 780–920k CU (limit 1,4M). `claim_winnings` pm-AMM = settle (bakar semua YES/NO, bayar sisi menang, argumen amount diabaikan).
 
 ## Aturan kerja
 - **Bahasa:** komunikasi dengan user dalam **Bahasa Indonesia** (istilah teknis Inggris boleh), ringkas, pakai tabel/bullet. Kode, komentar, commit message, README dalam bahasa Inggris.

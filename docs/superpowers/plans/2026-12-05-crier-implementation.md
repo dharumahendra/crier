@@ -169,7 +169,26 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
 
 ---
 
-## Fase 3 · Aplikasi web (Sen 7 Des) — GATE: E2E caller → follower → resolve → claim di devnet
+## Revisi 5 Des 23:50 WIB (setelah Fase 2, lebih cepat 1 hari)
+
+**Scope: maksimal.** MVP §7.1 + semua P1 §7.2. Urutan tetap: alur inti dulu, P1 sesudah gate Fase 3.
+
+**Jadwal baru:**
+
+| Waktu | Target |
+|---|---|
+| Min 6 Des | T3.1–T3.4 (app, Back/Fade/jual, relayer + form), T4.1 keeper (wajib hidup sebelum call nyata pertama) |
+| Sen 7 Des pagi | T3.5–T3.8, gate E2E Playwright, deploy Vercel + Railway |
+| Sen 7 Des siang | **Soft launch** (user sebagai caller pertama + komunitas pm-AMM/Solana) |
+| Sel 8 Des | P1 (leaderboard, Phoenix mark price, house call), perbaikan dari feedback, README, video |
+| Rab 9 Des ≤ 03:00 WIB | Submit |
+
+**Keputusan operasional:**
+- [x] **Kunci terpisah** (`scripts/wsl-keys.sh`, di `~/.config/solana/`, tidak pernah di repo): `crier-relayer` `9x6mop9vqjYzDWTEQhXwBaL7P7K2vDERw5YK2YDVUcWu` (3 SOL, **tanpa token account**, hanya fee payer/rent `create_call`), `crier-keeper` `6tvCZY9cmf8LcthyNegoi3LfTKF9TDL2Sn5TaMxaoT3b` (1,5 SOL, resolve + house call). Wallet dev tetap admin + upgrade authority dan tidak pernah dipasang di server.
+- **Anggaran SOL:** 1 call = 0,030–0,045 SOL rent yang tidak kembali. Relayer punya batas global harian (`RELAYER_DAILY_CALLS`, default 40) dan berhenti bila saldo < 0,5 SOL. House call maks 2 per 4 jam.
+- **Indexer disederhanakan:** tanpa Supabase/Helius webhook. Data dibaca langsung dari chain (`getProgramAccounts` program crier, `getSignaturesForAddress` per market) dengan cache di server. Upstash Redis untuk rate limit relayer + teks alasan (thesis); fallback memori lokal saat dev.
+
+## Fase 3 · Aplikasi web (Min 6 – Sen 7 Des) — GATE: E2E caller → follower → resolve → claim di devnet
 
 ### T3.1 Scaffold
 - [ ] `app/` Next.js 15 + TS + Tailwind. Banner devnet + disclaimer di layout (TC-N05).
@@ -183,12 +202,14 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
 
 ### T3.3 Back / Fade / jual / claim / resolve
 - [ ] Preset $1/$5/$20 + input bebas, kuotasi + slippage, auto-requote sekali saat error 6007 (TC-W05, W06, W07).
+- [ ] Jual (YES/NO → mUSDC): `quoteSell` meniru accrue + fee 2% dari output curve; verifikasi dengan `simulateTransaction` seperti `quoteBuy` sebelum dipakai UI.
 - [ ] Tombol Resolve setelah `end_ts` (TC-W10), Claim + tarik sisa LP (TC-W11).
 - [ ] Commit.
 
 ### T3.4 Relayer + form buat call
 - [ ] `POST /api/relay`: terima tx base64 yang sudah ditandatangani caller → validasi allowlist (spec §4.6) → wajib signer caller → fee payer = relayer → simulasi → co-sign → kirim. Rate limit 5/jam/wallet, 20/jam/IP (Upstash atau tabel Supabase).
-- [ ] Unit test validator: TC-R01–R05 (Vitest).
+- [ ] Aturan validator tambahan (selain §4.6): relayer **hanya** boleh muncul sebagai fee payer, `payer` di `create_call`, dan payer ATA; ATA hanya untuk Caller authority PDA milik caller di `create_call` dengan mint mUSDC; signer `deposit_liquidity` = caller; tidak ada instruksi System/Token lain; batas global harian + saldo minimum relayer.
+- [ ] Unit test validator: TC-R01–R05 + kasus di atas (Vitest).
 - [ ] `/new`: form aset, Above/Below, target, kedaluwarsa (preset 1 jam / 4 jam / besok 16:00 ET / custom ≥ 15 menit), likuiditas awal (min 50 mUSDC), alasan opsional; preview odds dari `fairPrice` (TC-W08, W09).
 - [ ] Commit.
 
@@ -198,32 +219,39 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
 ### T3.6 Share card & Solflare
 - [ ] `/api/og/[callPda]` dengan `@vercel/og`: aset, arah, target, odds, waktu tersisa, nama caller. Meta tag OG/Twitter di halaman call (TC-A05).
 - [ ] Tombol "Buka di Solflare": `https://solflare.com/ul/v1/browse/<encodeURIComponent(url)>?ref=<encodeURIComponent(origin)>` (TC-W14). Commit.
+- [ ] Tombol "Follow di Phoenix" (link `https://www.phoenix.trade/<SYMBOL>`) dinaikkan ke MVP; mark price Phoenix tetap P1.
 
 ### T3.7 Halaman traksi
-- [ ] `/stats`: wallet unik (burner vs connected terpisah), trade, volume, fee; tautan metodologi (TC-W13). Commit.
+- [ ] `/stats`: wallet unik (burner vs connected terpisah), trade, volume, fee; tautan metodologi (TC-W13). Data dari chain (lihat revisi). Commit.
+
+### T3.8 Fallback faucet
+- [ ] `POST /api/drip`: bila faucet pm-AMM gagal/429, kirim 100 mUSDC + 0,01 SOL dari wallet drip terpisah (bukan relayer), 1×/24 jam per wallet + per IP, batas harian global. Commit.
+
 - [ ] **Gate:** Playwright E2E devnet lulus 1×.
 
 ---
 
-## Fase 4 · Keeper & indexer (Sel 8 Des pagi)
+## Fase 4 · Keeper & indexer (T4.1 Min 6 Des; sisanya Sel 8 Des)
 
 ### T4.1 Keeper resolve
 - [ ] `keeper/src/resolve.ts`: muat call Open dengan `end_ts` lewat; subscribe akun feed SOL/BTC + polling 2 s; saat `publish_time ∈ [end_ts, end_ts + delay]` kirim `resolve_call`. Idempoten (abaikan `AlreadyResolved`), retry backoff, rotasi RPC Helius ↔ OrbitFlare, alert Telegram jika window terlewat (TC-K01–K03).
 - [ ] Deploy ke Railway/Fly. Commit.
 
 ### T4.2 House call (flag `HOUSE_CALLS=1`)
-- [ ] Jadwal: SOL & BTC tiap jam, target ±1% dan ±2% dari spot, label "House" (TC-K04). Commit.
+- [ ] Jadwal (revisi anggaran): maks 2 call per 4 jam, bergantian SOL/BTC, target ±1–2% dari spot, kedaluwarsa 4 jam, likuiditas 50 mUSDC dari keeper, label "House" (TC-K04). Commit.
 
-### T4.3 Indexer
-- [ ] `supabase/migrations/001_init.sql`: `calls`, `trades` (unik `signature, ix_index`), `resolutions`, `wallets` (`kind`: burner/connected).
-- [ ] `POST /api/helius`: validasi header otorisasi, parse ix crier & swap pm-AMM pada market Crier (TC-I01–I03).
-- [ ] `scripts/backfill.ts` (TC-I04, P1). Commit.
+### T4.3 Indexer (disederhanakan, lihat revisi)
+- [ ] `packages/core/src/indexer.ts`: daftar call (`getProgramAccounts` + memcmp discriminator), riwayat trade per market (`getSignaturesForAddress` + parse swap pm-AMM), klasifikasi wallet burner/connected (penanda dari app saat trade pertama, disimpan di Upstash).
+- [ ] Cache server 15 s di route API app. Test parser dengan tx devnet asli (TC-I01–I03). Commit.
+
+### T4.4 Runbook Stale
+- [ ] `scripts/admin-resolve-stale.ts`: daftar call Open yang melewati window, `mark_stale` lalu `admin_resolve_stale` dengan harga Pyth dari tx/arsip yang tercatat; alasan ditulis di `docs/stale-log.md`. Commit.
 
 ---
 
 ## Fase 5 · Launch, UAT, submit (Sel 8 Des siang → Rab 9 Des 03:00 WIB)
 
-- [ ] Soft launch ke design partner caller; minta masing-masing membuat ≥ 1 call nyata.
+- [ ] Soft launch **Sen 7 Des siang** (user sebagai caller pertama, lalu komunitas); keeper harus sudah hidup.
 - [ ] UAT gelombang 1 & 2 (spec §10); catat temuan di `docs/uat.md`.
 - [ ] P1 jika waktu cukup: leaderboard (FR-30), Follow di Phoenix `https://www.phoenix.trade/<SYMBOL>` + mark price dari `GET https://perp-api.phoenix.trade/exchange/markets` (FR-34/35).
 - [ ] README: apa yang dibangun selama hackathon vs yang dipakai (pm-AMM, burner kit), arsitektur, batasan jujur (window Pyth, jalur Stale, devnet only), metodologi traksi, angka traksi dengan link explorer.
@@ -237,5 +265,7 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
 |---|---|
 | Spike T0.4 gagal setelah 3 jam | Authority = wallet house + keeper terpusat, label jujur |
 | Sen 7 Des 14:00 WIB relayer + form belum jalan | Rilis dengan house call saja; form menyusul |
-| Sel 8 Des 12:00 WIB indexer belum jalan | `/stats` membaca langsung dari chain (`getProgramAccounts` + `getSignaturesForAddress`) |
+| Sel 8 Des 12:00 WIB indexer belum jalan | (sudah diambil sejak awal: `/stats` membaca langsung dari chain) |
+| Saldo relayer < 1 SOL dan faucet devnet limit | Turunkan `RELAYER_DAILY_CALLS`, matikan house call |
+| Sen 7 Des 14:00 WIB jual belum terverifikasi simulasi | Jual pindah ke P1; follower menahan posisi sampai resolusi |
 | Feed BTC devnet melambat saat demo | Demo pakai SOL saja |
