@@ -141,8 +141,10 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
 - [x] Test TC-P26, P27. Implementasi. Commit.
 
 ### T1.8 Deploy devnet
-- [ ] `anchor build` (WSL), `anchor deploy -u devnet`. Simpan program ID di `packages/core/src/constants.ts` dan `Anchor.toml`.
-- [ ] Skrip `scripts/init-config.ts`: SOL (delay 75 s), BTC (delay 150 s), `max_create_age` 180, `fee_split_bps` 2000, `void_after` 86400, `max_open_calls` 10, `sigma_bps` dari realized vol 30 hari (hitung sekali, tulis nilai di skrip).
+- [x] `anchor build` (WSL), `anchor deploy -u devnet`. Simpan program ID di `packages/core/src/constants.ts` dan `Anchor.toml`.
+  - Temuan: devnet (Agave 4.5) mengaktifkan **SIMD-0500**, sehingga deploy baru wajib **SBPFv3**. Build `cargo build-sbf --arch v3 --tools-version v1.58`, test LiteSVM 0.18.3, deploy dengan CLI Agave 4.3.2 (detail di `docs/setup.md`). Deploy slot 529.795.482, biaya ±1,01 SOL.
+- [x] Skrip `scripts/init-config.ts`: SOL (delay 75 s), BTC (delay 150 s), `max_create_age` 180, `fee_split_bps` 2000, `void_after` 86400, `max_open_calls` 10, `sigma_bps` dari realized vol 30 hari (hitung sekali, tulis nilai di skrip). → SOL 8367, BTC 7803 (di `packages/core/src/constants.ts`). Config `8XFkeHmv…` admin terverifikasi.
+- Catatan T2.3: tx create (create_call + ATA + deposit) = **1156/1232 B** dan **777k CU**. Margin byte tipis, jadi nama market harus pendek; jika butuh instruksi tambahan, pakai address lookup table.
 - [ ] Skrip `scripts/smoke-devnet.ts`: buat call SOL 16 menit → swap kecil → tunggu → resolve → claim. Simpan signature di `docs/devnet-smoke.md`.
 - [ ] **Gate:** smoke sukses di devnet. Commit.
 

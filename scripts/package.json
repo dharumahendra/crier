@@ -1,0 +1,25 @@
+{
+  "name": "@crier/scripts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Devnet ops scripts: init config, smoke test",
+  "license": "MIT",
+  "type": "commonjs",
+  "scripts": {
+    "init-config": "tsx init-config.ts",
+    "smoke": "tsx smoke-devnet.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.2.2",
+    "@crier/core": "workspace:*",
+    "@pm-amm/sdk": "0.2.0",
+    "@solana/spl-token": "^0.4.14",
+    "@solana/web3.js": "^1.98.4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
