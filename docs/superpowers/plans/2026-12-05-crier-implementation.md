@@ -117,25 +117,28 @@ Untuk semua task: test di `tests/` (LiteSVM). Nomor TC mengacu ke spec §9.1.
 - [x] Commit.
 
 ### T1.3 `init_config` / `update_config`
-- [ ] Test TC-P24 (non-admin ditolak) + happy path.
-- [ ] Implementasi. Commit.
+- [x] Test TC-P24 (non-admin ditolak) + happy path.
+- [x] Implementasi. Commit.
+
+> T1.3–T1.7 di-commit sebagai satu commit (`feat(program): ...`) karena instruksinya saling bergantung di `lib.rs`; test ditulis per TC di `programs/crier/tests/{config,create_call,resolve_call,withdraw_fees,stale}.rs`.
 
 ### T1.4 `create_call`
 Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), `config`, `caller_authority` (PDA tanpa data, `SystemAccount`), `caller_profile` (`init_if_needed`), `call` (`init`, seeds `["call", pm_market]`), `price_account`, semua akun `initialize_market` pm-AMM, program pm-AMM/Metaplex/System/Token, `rent`.
-- [ ] Test dulu: TC-P01, P02, P03, P04, P05, P06, P07, P08 (P1), P28 (top-up), plus `WrongPriceAccount`.
-- [ ] Top-up = Σ rent-exempt (Market 443 B, 2 Mint 82 B, TokenAccount 165 B, 2 × (Metadata ≤ 679 B + fee Metaplex 10.000.000 lamport)) + rent-exempt 0 B − saldo PDA, dihitung `Rent::get()`. Terukur di spike: metadata aktual 607 B; surplus (679−607) tetap tinggal di PDA dan mengurangi top-up call berikutnya. Fungsi `required_authority_lamports` di `instructions/spike.rs` dipindah ke modul bersama.
-- [ ] Implementasi sampai hijau. Commit.
+- [x] Test dulu: TC-P01, P02, P03, P04, P05, P06, P07, P08 (P1), P28 (top-up), plus `WrongPriceAccount`. (+ FeedMismatch, Partial, BadInitialPrice, WrongCollateralMint, caller bayar sendiri.)
+- [x] Top-up = Σ rent-exempt (Market 443 B, 2 Mint 82 B, TokenAccount 165 B, 2 × (Metadata ≤ 679 B + fee Metaplex 10.000.000 lamport)) + rent-exempt 0 B − saldo PDA, dihitung `Rent::get()`. Terukur di spike: metadata aktual 607 B; surplus (679−607) tetap tinggal di PDA dan mengurangi top-up call berikutnya. Fungsi `required_authority_lamports` di `instructions/spike.rs` dipindah ke modul bersama.
+- [x] Implementasi sampai hijau. Commit. (Biaya relayer terukur: call pertama 0,0449 SOL, call berikutnya 0,0416 SOL.)
 
 ### T1.5 `resolve_call`
-- [ ] Test dulu: TC-P10–P20, P25 (alur penuh + claim lewat pm-AMM `claim_winnings`).
-- [ ] Buat helper test yang menulis akun `PriceUpdateV2` sintetis (owner Pyth Receiver) di alamat feed dengan `publish_time` dan harga yang diatur, berbasis fixture JSON.
-- [ ] Implementasi: window `[end_ts, end_ts + feed.max_publish_delay]`, CPI `resolve_market` ditandatangani PDA, update `Call` + `CallerProfile`, emit event. Commit.
+- [x] Test dulu: TC-P10–P20, P25 (alur penuh + claim lewat pm-AMM `claim_winnings`).
+- [x] Buat helper test yang menulis akun `PriceUpdateV2` sintetis (owner Pyth Receiver) di alamat feed dengan `publish_time` dan harga yang diatur, berbasis fixture JSON. (Diserialisasi lewat tipe SDK `PriceUpdateV2`.)
+- [x] Implementasi: window `[end_ts, end_ts + feed.max_publish_delay]`, CPI `resolve_market` ditandatangani PDA, update `Call` + `CallerProfile`, emit event. Commit.
+- Catatan: `claim_winnings` pm-AMM = **settle**: membakar semua token YES+NO, membayar sisi menang 1:1, menutup token account kosong; argumen `amount` diabaikan. Pihak kalah bisa memanggilnya (payout 0). UI cukup satu tombol "Settle/Claim".
 
 ### T1.6 `withdraw_fees`
-- [ ] Test TC-P22, P23. Transfer dari ATA PDA (signer PDA) → treasury `fee_split_bps`, sisa → caller. Commit.
+- [x] Test TC-P22, P23. Transfer dari ATA PDA (signer PDA) → treasury `fee_split_bps`, sisa → caller. Commit.
 
 ### T1.7 `mark_stale` & `admin_resolve_stale`
-- [ ] Test TC-P26, P27. Implementasi. Commit.
+- [x] Test TC-P26, P27. Implementasi. Commit.
 
 ### T1.8 Deploy devnet
 - [ ] `anchor build` (WSL), `anchor deploy -u devnet`. Simpan program ID di `packages/core/src/constants.ts` dan `Anchor.toml`.

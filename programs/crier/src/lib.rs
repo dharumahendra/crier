@@ -1,5 +1,6 @@
 use anchor_lang::prelude::*;
 
+pub mod authority;
 pub mod constants;
 pub mod errors;
 pub mod events;
@@ -21,19 +22,31 @@ declare_program!(pm_amm);
 pub mod crier {
     use super::*;
 
-    /// SPIKE (temporary): create a pm-AMM market whose authority is the caller PDA.
-    pub fn spike_create(
-        ctx: Context<SpikeCreate>,
-        market_id: u64,
-        end_ts: i64,
-        name: String,
-        initial_price_bps: u16,
-    ) -> Result<()> {
-        instructions::spike::spike_create_handler(ctx, market_id, end_ts, name, initial_price_bps)
+    pub fn init_config(ctx: Context<InitConfig>, params: ConfigParams) -> Result<()> {
+        instructions::config::init_config_handler(ctx, params)
     }
 
-    /// SPIKE (temporary, no checks): resolve a pm-AMM market signed by the caller PDA.
-    pub fn spike_resolve(ctx: Context<SpikeResolve>, yes_wins: bool) -> Result<()> {
-        instructions::spike::spike_resolve_handler(ctx, yes_wins)
+    pub fn update_config(ctx: Context<UpdateConfig>, params: ConfigParams) -> Result<()> {
+        instructions::config::update_config_handler(ctx, params)
+    }
+
+    pub fn create_call(ctx: Context<CreateCall>, args: CreateCallArgs) -> Result<()> {
+        instructions::create_call::create_call_handler(ctx, args)
+    }
+
+    pub fn resolve_call(ctx: Context<ResolveCall>) -> Result<()> {
+        instructions::resolve_call::resolve_call_handler(ctx)
+    }
+
+    pub fn withdraw_fees(ctx: Context<WithdrawFees>) -> Result<()> {
+        instructions::withdraw_fees::withdraw_fees_handler(ctx)
+    }
+
+    pub fn mark_stale(ctx: Context<MarkStale>) -> Result<()> {
+        instructions::stale::mark_stale_handler(ctx)
+    }
+
+    pub fn admin_resolve_stale(ctx: Context<AdminResolveStale>, yes_wins: bool) -> Result<()> {
+        instructions::stale::admin_resolve_stale_handler(ctx, yes_wins)
     }
 }

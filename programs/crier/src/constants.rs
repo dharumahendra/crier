@@ -2,6 +2,13 @@
 /// The PDA holds no data and stays owned by the System Program, because
 /// pm-AMM's `initialize_market` uses the authority as the rent payer.
 pub const AUTHORITY_SEED: &[u8] = b"authority";
+pub const CONFIG_SEED: &[u8] = b"config";
+pub const PROFILE_SEED: &[u8] = b"profile";
+pub const CALL_SEED: &[u8] = b"call";
+
+/// Call duration bounds (FR-04).
+pub const MIN_CALL_DURATION_SECS: i64 = 15 * 60;
+pub const MAX_CALL_DURATION_SECS: i64 = 30 * 24 * 60 * 60;
 
 /// Account sizes created (and paid by the authority) inside `initialize_market`.
 pub const PM_MARKET_LEN: usize = 443;
