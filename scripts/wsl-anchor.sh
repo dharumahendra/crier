@@ -26,11 +26,21 @@ mkdir -p target/deploy
 cp "$PROGRAM_KEYPAIR" target/deploy/crier-keypair.json
 
 if [[ "$MODE" == "build" || "$MODE" == "all" ]]; then
-  anchor build
+  # Devnet (Agave 4.5) activated SIMD-0500 (slot 528,768,000): new deployments
+  # must be SBPFv3. v3 needs platform-tools >= v1.52 (we pin v1.58).
+  # --arch must not reach the host-side IDL build, so build the IDL separately.
+  cargo build-sbf --manifest-path programs/crier/Cargo.toml \
+    --arch "${SBPF_ARCH:-v3}" --tools-version "${SBPF_TOOLS:-v1.58}" \
+    --sbf-out-dir target/deploy
+  mkdir -p target/idl target/types
+  anchor idl build -p crier -o target/idl/crier.json -t target/types/crier.ts
   cp Cargo.lock "$SRC/Cargo.lock"
   mkdir -p "$SRC/target/idl" "$SRC/target/types"
   cp target/idl/*.json "$SRC/target/idl/" 2>/dev/null || true
   cp target/types/*.ts "$SRC/target/types/" 2>/dev/null || true
+  # Committed copy for the TS packages (target/ is gitignored).
+  mkdir -p "$SRC/packages/core/src/idl"
+  cp target/idl/crier.json target/types/crier.ts "$SRC/packages/core/src/idl/"
 fi
 if [[ "$MODE" == "unit" ]]; then
   cargo test -p crier --lib -- --nocapture $FILTER
