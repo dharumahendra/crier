@@ -106,8 +106,28 @@ function Inner({ children }: { children: ReactNode }) {
   // give it that moment before funding a burner nobody will use.
   const walletInstalled = adapter.wallets.some((w) => w.readyState === "Installed");
 
-  // Every wallet with low devnet funds is topped up on load: burners and connected
-  // wallets alike (the drip and faucet limit each wallet per day).
+  // Funding waits for a first human gesture: crawlers that run JS (seen on devnet
+  // from cloud IPs) would otherwise spend the drip on every page load.
+  const [engaged, setEngaged] = useState(false);
+  useEffect(() => {
+    if (sessionStorage.getItem("crier-engaged")) return setEngaged(true);
+    const on = () => {
+      sessionStorage.setItem("crier-engaged", "1");
+      setEngaged(true);
+    };
+    const events = ["pointerdown", "touchstart", "keydown", "wheel"] as const;
+    events.forEach((e) => window.addEventListener(e, on, { once: true, passive: true }));
+    // A touch scroll also counts, once load-time scroll restoration is over.
+    const t = setTimeout(() => window.addEventListener("scroll", on, { once: true, passive: true }), 1000);
+    return () => {
+      clearTimeout(t);
+      events.forEach((e) => window.removeEventListener(e, on));
+      window.removeEventListener("scroll", on);
+    };
+  }, []);
+
+  // Every wallet with low devnet funds is topped up once the visitor interacts:
+  // burners and connected wallets alike (the drip and faucet limit each wallet per day).
   useEffect(() => {
     if (!publicKey) return;
     const a = publicKey.toBase58();
@@ -129,7 +149,8 @@ function Inner({ children }: { children: ReactNode }) {
         setError("Could not reach Solana devnet. Reload the page in a moment.");
         setStatus("error");
       } else if (b.sol < LOW.sol || b.usdc < LOW.usdc) {
-        await topUp(b);
+        // Stays "loading" until the first tap/click/key; the effect re-runs then.
+        if (engaged) await topUp(b);
       } else {
         setStatus("ready");
       }
@@ -137,7 +158,7 @@ function Inner({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [connection, publicKey, kind, topUp, walletInstalled]);
+  }, [connection, publicKey, kind, topUp, walletInstalled, engaged]);
 
   // Tag the wallet type once per session so /stats can split burner and connected traders.
   useEffect(() => {

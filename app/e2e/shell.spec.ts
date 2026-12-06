@@ -14,9 +14,18 @@ test("TC-W01 burner is created and funded", async ({ page }) => {
   page.on("console", (m) => {
     if (m.type() === "error" || m.type() === "warning") console.log(`[browser ${m.type()}] ${m.text().slice(0, 200)}`);
   });
+  const funding: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/drip") || r.url().includes("/api/faucet")) funding.push(r.url());
+  });
   await page.goto("/");
+  // Bots that only load the page must not spend the drip: nothing is requested before a gesture.
+  await page.waitForTimeout(4000);
+  expect(funding).toEqual([]);
+  await page.keyboard.press("Shift");
   const chip = page.getByTestId("wallet-chip");
   await expect(chip).toContainText("mUSDC", { timeout: 90_000 });
+  await expect.poll(() => funding.length, { timeout: 60_000 }).toBeGreaterThan(0);
   const key = await page.evaluate(() => localStorage.getItem("crier-burner"));
   expect(key).toBeTruthy();
   await chip.click();
