@@ -30,9 +30,9 @@ The value of each `*_SECRET_KEY` is the JSON byte array from the keypair file: `
 
 ## Current setup (2026-12-06)
 
-- **App on Vercel:** https://crier-sol.vercel.app (project `app`, root directory `app`). Production env: `NEXT_PUBLIC_SITE_URL`, `RPC_URL` (Helius devnet), `RPC_FALLBACK_URLS`, `RELAYER_SECRET_KEY`, `DRIP_SECRET_KEY`. Limits use per-instance memory (no Upstash yet); the relayer and drip balance floors cap the worst case.
+- **App on Vercel:** https://crier-sol.vercel.app (project `app`, root directory `app`). Production env: `NEXT_PUBLIC_SITE_URL`, `RPC_URL` (Helius devnet), `RPC_FALLBACK_URLS`, `RELAYER_SECRET_KEY`, `DRIP_SECRET_KEY`. Rate limits and daily budgets are shared across instances through Upstash Redis (`UPSTASH_REDIS_REST_URL`/`TOKEN`, free plan).
 - **Keeper on Railway:** service `@crier/keeper` with `HOUSE_CALLS=1`. It costs about $0.05/day (~160 MB RAM).
-- The Railway `@crier/app` service has no active deployment (`railway down`) to save credit. Its GitHub auto-deploy should be disconnected so a push to `app/**` does not bring it back.
+- The Railway `@crier/app` service has no active deployment (`railway down`) to save credit. Its GitHub source is disconnected, so pushes do not redeploy it.
 
 ## Railway reference
 
