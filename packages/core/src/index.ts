@@ -8,5 +8,7 @@ export * from "./quote";
 export * from "./builders";
 export * from "./views";
 export * from "./indexer";
+export * from "./trade";
 export { default as crierIdl } from "./idl/crier.json";
 export type { Crier } from "./idl/crier";
+export * from "./relay";

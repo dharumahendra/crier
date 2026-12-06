@@ -44,6 +44,26 @@ export async function fetchConfig(connection: Connection): Promise<ConfigAccount
   return decodeConfig(info.data);
 }
 
+/** One call by address (for calls newer than the cached snapshot). */
+export async function fetchCallView(
+  connection: Connection,
+  address: PublicKey,
+  now = Math.floor(Date.now() / 1000),
+): Promise<{ call: CallView; caller: CallerRecord | null } | null> {
+  const info = await connection.getAccountInfo(address);
+  if (!info || !info.owner.equals(CRIER_PROGRAM_ID)) return null;
+  const call = decodeCall(info.data);
+  const [config, marketInfo, profileInfo] = await Promise.all([
+    fetchConfig(connection),
+    connection.getAccountInfo(call.pmMarket),
+    connection.getAccountInfo(callerProfilePda(call.caller)),
+  ]);
+  return {
+    call: toCallView(address.toBase58(), call, marketInfo ? decodeMarket(marketInfo.data) : null, now, config.voidAfter),
+    caller: profileInfo ? toCallerRecord(decodeCallerProfile(profileInfo.data)) : null,
+  };
+}
+
 export interface Snapshot {
   now: number;
   calls: CallView[];

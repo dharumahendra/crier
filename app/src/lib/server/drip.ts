@@ -7,7 +7,7 @@ export const DRIP = {
   /** Only wallets below this get a drip. */
   maxBalanceLamports: 5_000_000,
   perWalletPerDay: 1,
-  perIpPerHour: 3,
+  perIpPerHour: Number(process.env.DRIP_PER_IP_PER_HOUR ?? 3),
   dailyLamports: Number(process.env.DRIP_DAILY_LAMPORTS ?? 1_500_000_000),
   /** Stop when the drip wallet falls below this. */
   floorLamports: 200_000_000,

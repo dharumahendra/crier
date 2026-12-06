@@ -69,7 +69,9 @@ function Inner({ children }: { children: ReactNode }) {
 
   const connected = adapter.connected && adapter.publicKey ? adapter.publicKey : null;
   const kind: WalletKind = connected ? "connected" : "burner";
-  const publicKey = connected ?? burner?.publicKey ?? null;
+  // Keypair.publicKey returns a new object on every access: key effects on the address string.
+  const address = (connected ?? burner?.publicKey)?.toBase58() ?? null;
+  const publicKey = useMemo(() => (address ? new PublicKey(address) : null), [address]);
 
   const refresh = useCallback(async () => {
     if (publicKey) setBalances(await getBalances(connection, publicKey));

@@ -36,7 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               Crier
             </Link>
             <nav className="flex items-center gap-1 text-sm sm:gap-3">
-              <Link href="/new" className="rounded-full bg-ink px-3 py-1.5 font-semibold text-paper hover:bg-ink-soft">
+              <Link href="/new" className="whitespace-nowrap rounded-full bg-ink px-3 py-1.5 font-semibold text-paper hover:bg-ink-soft">
                 Make a call
               </Link>
               <Link href="/stats" className="hidden px-2 py-1.5 text-ink-soft hover:text-ink sm:inline">

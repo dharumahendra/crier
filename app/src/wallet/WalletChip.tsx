@@ -35,15 +35,15 @@ export function WalletChip() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         data-testid="wallet-chip"
-        className="flex items-center gap-2 rounded-full border border-rule bg-white/70 px-3 py-1.5 text-sm hover:bg-white"
+        className="flex items-center gap-2 whitespace-nowrap rounded-full border border-rule bg-white/70 px-3 py-1.5 text-sm hover:bg-white"
       >
         {label ?? (
           <>
-            <span className={w.kind === "burner" ? "text-muted" : "text-ink"}>
+            <span className={`hidden sm:inline ${w.kind === "burner" ? "text-muted" : "text-ink"}`}>
               {w.kind === "burner" ? "Test wallet" : adapter.wallet?.adapter.name}
             </span>
             <span className="font-semibold" data-testid="wallet-usdc">
-              {w.balances ? `${fmt(w.balances.usdc)} mUSDC` : "–"}
+              {w.balances ? `${fmt(w.balances.usdc, 0)} mUSDC` : "–"}
             </span>
           </>
         )}
