@@ -1,48 +1,43 @@
 import Link from "next/link";
 import type { CallView, CallerRecord } from "@crier/core";
-import { OddsBar } from "./OddsBar";
-import { deadline, record, shortAddr, timeLeft, usd } from "./format";
+import { hms, pct, shortAddr } from "./format";
+import { ArrowUpRight } from "./ui";
 import { HOUSE_CALLER } from "@/lib/env";
 
-export function Outcome({ call }: { call: CallView }) {
-  if (call.phase === "resolved") {
-    const won = call.outcome === "yes";
-    return (
-      <p className="text-sm">
-        <span className={`font-semibold ${won ? "text-back" : "text-fade"}`}>{won ? "Call hit" : "Call missed"}</span>
-        {call.resolvedPrice !== null && <span className="text-muted"> at {usd(call.resolvedPrice)}</span>}
-        {call.adminResolved && <span className="text-muted"> (resolved by admin after the price window was missed)</span>}
-      </p>
-    );
-  }
-  if (call.phase === "resolvable") return <p className="text-sm font-semibold text-brass-deep">Ended, settling from Pyth</p>;
-  if (call.phase === "voidable" || call.phase === "stale")
-    return <p className="text-sm text-muted">No Pyth price in the window; awaiting admin settlement</p>;
-  return null;
+export const callerName = (address: string) => (address === HOUSE_CALLER ? "House" : shortAddr(address));
+
+/** "02:41:09", "Settling", "Settled · NO", "Stale". */
+export function callStatus(call: CallView, now: number): string {
+  if (call.phase === "live" && call.endTs > now) return hms(call.endTs, now);
+  if (call.phase === "live" || call.phase === "resolvable") return "Settling";
+  if (call.phase === "resolved") return `Settled · ${call.outcome.toUpperCase()}`;
+  return "Stale";
 }
 
-export function CallRow({ call, caller, now }: { call: CallView; caller?: CallerRecord; now: number }) {
+/** One call on the board. Hovering fills the row with ink from the centre. */
+export function CallRow({ call, now }: { call: CallView; caller?: CallerRecord; now: number }) {
+  const odds = call.yesPrice !== null && call.phase === "live" ? `${pct(call.yesPrice)} YES` : "—";
+  const status = callStatus(call, now);
   return (
-    <li>
+    <li className="border-b border-rule">
       <Link
         href={`/c/${call.address}`}
-        className="block rounded-2xl px-4 py-4 transition-colors hover:bg-white/70"
         data-testid="call-row"
+        className="row-fill group my-1 grid grid-cols-[1fr_auto] items-center gap-x-4 py-4 transition-colors hover:text-paper md:my-1.5 md:grid-cols-[72px_minmax(0,1fr)_170px_150px_110px_32px] md:px-5 md:py-5"
       >
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="font-display text-3xl font-extrabold leading-none tracking-tight sm:text-4xl">{call.headline}</h3>
-          <span className="shrink-0 text-sm text-muted">{call.phase === "live" ? timeLeft(call.endTs, now) : deadline(call.endTs)}</span>
-        </div>
-        <p className="mt-1 text-sm text-ink-soft">
-          At {deadline(call.endTs)}, called by{" "}
-          <span className="font-medium text-ink">{call.caller === HOUSE_CALLER ? "Crier house" : shortAddr(call.caller)}</span>
-          {caller && caller.callsWon + caller.callsLost > 0 && (
-            <span className="text-muted"> ({record(caller.callsWon, caller.callsLost)})</span>
-          )}
-        </p>
-        <div className="mt-3">
-          {call.yesPrice !== null ? <OddsBar yes={call.yesPrice} size="sm" /> : <Outcome call={call} />}
-        </div>
+        <span className="hidden font-mono text-[14px] font-bold text-muted group-hover:text-accent md:block">{call.asset}</span>
+        <span className="min-w-0">
+          <span className="display block truncate text-[28px] sm:text-[40px] md:text-[48px]">{call.headline}</span>
+          <span className="mt-1 block font-mono text-[12px] text-muted group-hover:text-paper/70 md:hidden" suppressHydrationWarning>
+            {callerName(call.caller)} · {status} · {odds}
+          </span>
+        </span>
+        <span className="hidden truncate text-[17px] text-muted group-hover:text-paper/75 md:block">{callerName(call.caller)}</span>
+        <span className="num hidden text-[17px] md:block" suppressHydrationWarning>
+          {status}
+        </span>
+        <span className="num hidden text-right text-[17px] font-bold md:block">{odds}</span>
+        <ArrowUpRight className="row-arrow h-6 w-6 justify-self-end group-hover:text-accent" />
       </Link>
     </li>
   );

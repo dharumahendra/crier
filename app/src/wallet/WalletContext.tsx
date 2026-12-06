@@ -39,7 +39,7 @@ export interface ActiveWallet {
   connection: Connection;
   refresh(): Promise<void>;
   /** Sign with the active wallet, pay the fee, send and confirm. */
-  send(ixs: TransactionInstruction[]): Promise<string>;
+  send(ixs: TransactionInstruction[], opts?: { onSigned?: () => void }): Promise<string>;
   /** Partially sign a tx whose fee payer is the relayer; returns base64. */
   signForRelay(ixs: TransactionInstruction[], relayer: PublicKey): Promise<string>;
   topUp(): Promise<void>;
@@ -188,11 +188,12 @@ function Inner({ children }: { children: ReactNode }) {
   );
 
   const send = useCallback(
-    async (ixs: TransactionInstruction[]) => {
+    async (ixs: TransactionInstruction[], opts?: { onSigned?: () => void }) => {
       if (!publicKey) throw new Error("Wallet is still loading.");
       const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
       const tx = new Transaction({ feePayer: publicKey, blockhash, lastValidBlockHeight }).add(...ixs);
       const signed = await sign(tx);
+      opts?.onSigned?.();
       const sig = await connection.sendRawTransaction(signed.serialize(), { maxRetries: 3 });
       const res = await confirmSignature(connection, sig, lastValidBlockHeight);
       if (res.err) throw Object.assign(new Error("Transaction failed on-chain."), { signature: sig, txError: res.err });

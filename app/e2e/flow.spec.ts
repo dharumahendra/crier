@@ -35,7 +35,7 @@ test("TC-W08 + TC-W05 + TC-W07: create a call, back it, sell", async ({ page }, 
   // A valid call: 2% above spot, settles in 1 hour.
   await page.getByTestId("target").fill("");
   await expect(page.getByTestId("target")).not.toHaveValue("");
-  await page.getByRole("radio", { name: "In 1 hour" }).click();
+  await page.getByRole("radio", { name: "1h", exact: true }).click();
   await expect(page.getByTestId("create-submit")).toBeEnabled({ timeout: 60_000 });
   await page.getByTestId("create-submit").click();
 

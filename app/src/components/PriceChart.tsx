@@ -13,11 +13,10 @@ import {
 import type { AssetSymbol } from "@crier/core";
 import type { LivePrice } from "./hooks";
 
-const INK = "#1b1740";
-const MUTED = "#6b6f86";
-const RULE = "#c9cfdc";
-const BRASS = "#c98a12";
-const REF = "#9aa0b8";
+const PAPER = "#f2eee6";
+const ACCENT = "#ff6000";
+const DIM = "#8a847b";
+const REF = "#4a4642";
 
 type Point = { time: UTCTimestamp; value: number };
 
@@ -27,8 +26,21 @@ const toPoints = (rows: { time: number; value: number }[]): Point[] => {
   return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([t, v]) => ({ time: t as UTCTimestamp, value: v }));
 };
 
-/** Pyth (on-chain, settles the call) over a Coinbase reference, with the target line always in view. */
-export function PriceChart({ asset, target, history }: { asset: AssetSymbol; target: number; history: LivePrice[] }) {
+/**
+ * Pyth (on-chain, settles the call) over a Coinbase reference, drawn on the
+ * black chart card. The target, and the settled price once known, stay in view.
+ */
+export function PriceChart({
+  asset,
+  target,
+  history,
+  settled = null,
+}: {
+  asset: AssetSymbol;
+  target: number;
+  history: LivePrice[];
+  settled?: number | null;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const pyth = useRef<ISeriesApi<"Line"> | null>(null);
@@ -50,24 +62,30 @@ export function PriceChart({ asset, target, history }: { asset: AssetSymbol; tar
 
   useEffect(() => {
     if (!box.current) return;
+    const keep = [target, ...(settled !== null ? [settled] : [])];
     const keepTarget = (base: () => AutoscaleInfo | null): AutoscaleInfo | null => {
       const b = base();
       if (!b?.priceRange) return b;
       return {
         ...b,
         priceRange: {
-          minValue: Math.min(b.priceRange.minValue, target * 0.998),
-          maxValue: Math.max(b.priceRange.maxValue, target * 1.002),
+          minValue: Math.min(b.priceRange.minValue, ...keep.map((k) => k * 0.998)),
+          maxValue: Math.max(b.priceRange.maxValue, ...keep.map((k) => k * 1.002)),
         },
       };
     };
     const c = createChart(box.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: MUTED, fontFamily: "inherit" },
-      grid: { vertLines: { visible: false }, horzLines: { color: RULE, style: LineStyle.Dotted } },
+      layout: {
+        background: { type: ColorType.Solid, color: "transparent" },
+        textColor: DIM,
+        fontFamily: "var(--font-jetbrains), ui-monospace, monospace",
+        fontSize: 11,
+      },
+      grid: { vertLines: { visible: false }, horzLines: { visible: false } },
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
-      crosshair: { horzLine: { labelBackgroundColor: INK }, vertLine: { labelBackgroundColor: INK } },
+      crosshair: { horzLine: { labelBackgroundColor: ACCENT }, vertLine: { labelBackgroundColor: ACCENT } },
       handleScroll: false,
       handleScale: false,
     });
@@ -80,13 +98,17 @@ export function PriceChart({ asset, target, history }: { asset: AssetSymbol; tar
       autoscaleInfoProvider: keepTarget,
     });
     const p = c.addSeries(LineSeries, {
-      color: INK,
-      lineWidth: 3,
+      color: PAPER,
+      lineWidth: 2,
       priceLineVisible: false,
       lastValueVisible: true,
+      crosshairMarkerBackgroundColor: ACCENT,
       autoscaleInfoProvider: keepTarget,
     });
-    p.createPriceLine({ price: target, color: BRASS, lineWidth: 2, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "target" });
+    p.createPriceLine({ price: target, color: ACCENT, lineWidth: 2, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "TARGET" });
+    if (settled !== null) {
+      p.createPriceLine({ price: settled, color: PAPER, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true, title: "SETTLED" });
+    }
     chart.current = c;
     pyth.current = p;
     ref.current = r;
@@ -96,7 +118,7 @@ export function PriceChart({ asset, target, history }: { asset: AssetSymbol; tar
       pyth.current = null;
       ref.current = null;
     };
-  }, [target]);
+  }, [target, settled]);
 
   useEffect(() => {
     const live = toPoints(history.map((h) => ({ time: h.publishTime, value: h.price })));
@@ -107,10 +129,10 @@ export function PriceChart({ asset, target, history }: { asset: AssetSymbol; tar
 
   return (
     <figure>
-      <div ref={box} className="h-56 w-full sm:h-64" role="img" aria-label={`${asset} price chart with the target at ${target}`} />
-      <figcaption className="mt-1 text-xs text-muted">
-        Dark line: the Pyth price account that settles this call, live while this page is open. Grey line: Coinbase 1-minute
-        reference. Dashed line: the target.
+      <div ref={box} className="h-60 w-full sm:h-80" role="img" aria-label={`${asset} price chart with the target at ${target}`} />
+      <figcaption className="mt-3 font-mono text-[11px] leading-relaxed text-paper/45">
+        White: the Pyth {asset}/USD account that settles this call, live while this page is open. Grey: Coinbase 1-minute
+        reference. Orange dashes: the target.
       </figcaption>
     </figure>
   );

@@ -6,18 +6,18 @@ import { isMobileUA, walletOptions, type WalletOption } from "./options";
 
 const NOTE: Record<WalletOption["action"], string> = {
   connect: "Detected",
-  install: "Install",
-  "open-app": "Open in app",
-  "desktop-only": "Desktop extension only",
+  install: "Install ↗",
+  "open-app": "Open in app ↗",
+  "desktop-only": "Desktop only",
 };
 
 function Mark({ o }: { o: WalletOption }) {
   if (o.icon) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={o.icon} alt="" className="h-6 w-6 rounded-md" />;
+    return <img src={o.icon} alt="" className="h-10 w-10 rounded-[10px]" />;
   }
   return (
-    <span aria-hidden className="grid h-6 w-6 place-items-center rounded-md text-xs font-bold text-white" style={{ background: o.color }}>
+    <span aria-hidden className="grid h-10 w-10 place-items-center rounded-[10px] text-base font-bold text-white" style={{ background: o.color }}>
       {o.name[0]}
     </span>
   );
@@ -36,36 +36,41 @@ export function WalletOptions({ onDone }: { onDone?: () => void }) {
     })),
     { mobile, pageUrl, siteUrl: SITE_URL },
   );
+  const firstConnect = options.findIndex((o) => o.action === "connect");
 
-  const row = "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-paper";
+  const row = (strong: boolean) =>
+    `press flex w-full items-center gap-4 rounded-2xl border px-4 py-3 text-left ${
+      strong ? "border-ink bg-paper-deep" : "border-ink/15 hover:border-ink/40 hover:bg-paper-deep/60"
+    }`;
+  const note = "ml-auto font-mono text-[12px] text-ink-soft sm:text-[13px]";
   return (
-    <ul className="mt-2 space-y-0.5" data-testid="wallet-options">
-      {options.map((o) => (
+    <ul className="mt-3 space-y-3" data-testid="wallet-options">
+      {options.map((o, i) => (
         <li key={o.name} data-testid={`wallet-option-${o.name.split(" ")[0].toLowerCase()}`} data-action={o.action}>
           {o.action === "connect" ? (
             <button
               type="button"
-              className={row}
+              className={row(i === firstConnect)}
               onClick={() => {
                 adapter.select(o.name as WalletName);
                 onDone?.();
               }}
             >
               <Mark o={o} />
-              <span className="flex-1 font-medium">{o.label}</span>
-              <span className="text-xs text-ok">{NOTE[o.action]}</span>
+              <span className="text-[18px] font-medium">{o.label}</span>
+              <span className={note}>{NOTE[o.action]}</span>
             </button>
           ) : o.href ? (
-            <a className={row} href={o.href} target={o.action === "install" ? "_blank" : undefined} rel="noreferrer">
+            <a className={row(false)} href={o.href} target={o.action === "install" ? "_blank" : undefined} rel="noreferrer">
               <Mark o={o} />
-              <span className="flex-1 font-medium">{o.name}</span>
-              <span className="text-xs text-muted">{NOTE[o.action]}</span>
+              <span className="text-[18px] font-medium">{o.name}</span>
+              <span className={note}>{NOTE[o.action]}</span>
             </a>
           ) : (
-            <div className={`${row} cursor-default opacity-60 hover:bg-transparent`}>
+            <div className={`${row(false)} cursor-default opacity-60`}>
               <Mark o={o} />
-              <span className="flex-1 font-medium">{o.name}</span>
-              <span className="text-xs text-muted">{NOTE[o.action]}</span>
+              <span className="text-[18px] font-medium">{o.name}</span>
+              <span className={note}>{NOTE[o.action]}</span>
             </div>
           )}
         </li>
@@ -74,5 +79,5 @@ export function WalletOptions({ onDone }: { onDone?: () => void }) {
   );
 }
 
-/** Opens the wallet menu from anywhere (e.g. the trade panel). */
+/** Opens the wallet sheet from anywhere (e.g. the trade panel). */
 export const openWalletMenu = () => window.dispatchEvent(new Event("crier:open-wallet"));

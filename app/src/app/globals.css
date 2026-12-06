@@ -1,27 +1,33 @@
 @import "tailwindcss";
 
 /*
- * Crier: a town crier for price calls. Each call is a public proclamation:
- * poster-condensed display type, civic sans body, cool paper and deep ink.
- * Back (YES) is cobalt, Fade (NO) is rose, brass marks anything live.
+ * Crier: loud calls on warm paper. Ink black, safety orange for anything you
+ * can act on, amber for the Fade side. Heavy tight grotesk for headlines,
+ * mono for numbers and labels.
  */
 @theme {
-  --color-paper: #eef1f6;
-  --color-paper-deep: #e1e6ef;
-  --color-ink: #1b1740;
-  --color-ink-soft: #3a3660;
-  --color-muted: #6b6f86;
-  --color-rule: #c9cfdc;
-  --color-back: #2747f5;
-  --color-back-deep: #1a33c4;
-  --color-fade: #e0336b;
-  --color-fade-deep: #b8204f;
-  --color-brass: #f2b33d;
-  --color-brass-deep: #c98a12;
-  --color-ok: #1f8a5b;
+  --color-paper: #f2eee6;
+  --color-paper-deep: #e8e1d5;
+  --color-ink: #000000;
+  --color-ink-soft: #3b3833;
+  --color-muted: #77716a;
+  --color-rule: #d8d1c5;
+  --color-char: #1c1c1c;
+  --color-char-2: #2a2a2a;
+  --color-accent: #ff6000;
+  --color-accent-deep: #d94f00;
+  --color-fade: #ffa559;
+  --color-rust: #b8461b;
+  --color-ok: #1f7a4d;
 
-  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
-  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+  --font-display: var(--font-inter-tight), "Arial Narrow", system-ui, sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-wide: var(--font-archivo), var(--font-inter-tight), sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-crier: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 :root {
@@ -32,7 +38,6 @@ html {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-feature-settings: "tnum" 1;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -41,9 +46,249 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-brass);
+  outline: 3px solid var(--color-accent);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
+}
+
+/* Page gutter: 52 px on desktop like the design grid, 20 px on phones. */
+.wrap {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+@media (min-width: 768px) {
+  .wrap {
+    padding-inline: 52px;
+  }
+}
+
+/* Headlines: heavy and tight. */
+.display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 0.92;
+}
+
+/* "(02) How a call lives" */
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Buttons: label slides up on hover, press scales down. */
+.press {
+  transition:
+    transform 120ms var(--ease-out-expo),
+    background-color 200ms,
+    color 200ms,
+    opacity 200ms;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Live dot */
+@keyframes crier-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(255 96 0 / 0.65); }
+  70% { box-shadow: 0 0 0 9px rgb(255 96 0 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(255 96 0 / 0); }
+}
+.live-dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--color-accent);
+  animation: crier-pulse 2s infinite;
+}
+
+/* Marquee */
+@keyframes crier-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: crier-marquee 28s linear infinite;
+}
+
+@keyframes crier-spin {
+  to { transform: rotate(360deg); }
+}
+.spin-slow {
+  animation: crier-spin 14s linear infinite;
+}
+.spin {
+  animation: crier-spin 0.9s linear infinite;
+}
+
+/* Overlays: scrim fades, sheet rises. */
+@keyframes crier-scrim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes crier-rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes crier-drop {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.scrim-in {
+  animation: crier-scrim 200ms ease-out both;
+}
+.rise-in {
+  animation: crier-rise 400ms var(--ease-out-expo) both;
+}
+.drop-in {
+  animation: crier-drop 250ms var(--ease-out-expo) both;
+}
+
+/* Success check draws itself. */
+@keyframes crier-draw {
+  to { stroke-dashoffset: 0; }
+}
+.draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: crier-draw 500ms 150ms var(--ease-out-expo) forwards;
+}
+
+@keyframes crier-shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-6px); }
+  40%, 60% { transform: translateX(6px); }
+}
+.shake {
+  animation: crier-shake 450ms both;
+}
+
+/* Token just changed: cream flash. */
+@keyframes crier-flash {
+  from { background-color: rgb(242 238 230 / 0.35); }
+  to { background-color: transparent; }
+}
+.flash {
+  animation: crier-flash 300ms ease-out;
+}
+
+/* Confetti (12 orange particles on success). */
+@keyframes crier-confetti {
+  from { opacity: 1; transform: translate(0, 0) scale(1); }
+  to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); }
+}
+.confetti {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  animation: crier-confetti 800ms var(--ease-out-expo) forwards;
+}
+
+/* Hero switch: knob slides between Back and Fade. */
+.knob {
+  transition: transform 600ms var(--ease-in-out-crier);
+}
+
+/* Call rows: ink fills from the centre on hover. */
+.row-fill {
+  position: relative;
+  isolation: isolate;
+}
+.row-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 16px;
+  background: var(--color-ink);
+  clip-path: inset(0 50% 0 50% round 16px);
+  transition: clip-path 450ms var(--ease-out-expo);
+}
+.row-fill:hover::before,
+.row-fill:focus-visible::before {
+  clip-path: inset(0 0 0 0 round 16px);
+}
+.row-fill .row-arrow {
+  transition: transform 450ms var(--ease-out-expo), color 200ms;
+}
+.row-fill:hover .row-arrow {
+  transform: rotate(45deg);
+}
+
+/* Landing hero type: extended caps, and a soft heavy italic serif. */
+.hero-wide {
+  font-family: var(--font-wide);
+  font-weight: 900;
+  font-stretch: 125%;
+  font-variation-settings: "wdth" 125;
+  line-height: 0.82;
+  letter-spacing: -0.01em;
+}
+.hero-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 900;
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+.ticker {
+  font-family: var(--font-wide);
+  font-weight: 800;
+  font-stretch: 112%;
+  font-variation-settings: "wdth" 112;
+  letter-spacing: 0.06em;
+}
+
+/* CALLS / MEET: letters drop in one by one. */
+@keyframes crier-letter {
+  from { opacity: 0; transform: translateY(-70%) rotate(-6deg); }
+  to { opacity: 1; transform: translateY(0) rotate(0); }
+}
+.letter {
+  display: inline-block;
+  animation: crier-letter 800ms var(--ease-out-expo) both;
+}
+
+/* "No opinions at expiry." tightens as it scrolls into view (where supported). */
+@supports (animation-timeline: view()) {
+  @keyframes crier-tighten {
+    from { letter-spacing: 0.06em; opacity: 0.4; }
+    to { letter-spacing: -0.055em; opacity: 1; }
+  }
+  .tighten {
+    animation: crier-tighten linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 45%;
+  }
+}
+
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -51,20 +296,12 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 150ms !important;
+    transition-property: opacity !important;
   }
-}
-
-/* Live price pulse: the one ambient motion on the page. */
-@keyframes crier-pulse {
-  0% { box-shadow: 0 0 0 0 rgb(242 179 61 / 0.7); }
-  70% { box-shadow: 0 0 0 8px rgb(242 179 61 / 0); }
-  100% { box-shadow: 0 0 0 0 rgb(242 179 61 / 0); }
-}
-.live-dot {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 999px;
-  background: var(--color-brass);
-  animation: crier-pulse 2s infinite;
+  .marquee-track,
+  .spin-slow {
+    animation: none !important;
+  }
 }

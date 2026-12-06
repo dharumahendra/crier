@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { PublicKey } from "@solana/web3.js";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ComputeBudgetProgram, PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import {
+  FEEDS,
   buildBuyIxs,
   buildResolveIx,
   buildSellIx,
@@ -10,33 +11,46 @@ import {
   quoteBuy,
   quoteSellBySim,
   toUsdc,
+  yesPrice,
   type CallView,
   type MarketState,
   type SellQuote,
   type Side,
 } from "@crier/core";
-import { ComputeBudgetProgram } from "@solana/web3.js";
 import { getClients } from "@/lib/clients";
 import { explorerTx } from "@/lib/env";
 import { friendlyError, isSlippage } from "@/lib/txError";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { openWalletMenu } from "@/wallet/WalletOptions";
 import { useMarket, usePosition } from "./useMarket";
-import { mUsdc, pct } from "./format";
+import { mUsdc, pct, usd } from "./format";
 import { SELL_PORTIONS, sellPortion, type SellPortion } from "@/lib/portion";
+import { OddsBar } from "./OddsBar";
+import { ShareActions, useShare } from "./ShareBar";
+import { TxSheet, type TxState } from "./TxSheet";
+import { ArrowRight } from "./ui";
 
-const PRESETS = [5, 10, 25];
+const PRESETS = [1, 5, 20];
 const fmtTok = (raw: bigint | number) => toUsdc(raw).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const cents = (p: number) => `${Math.round(p * 100)}¢`;
+const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
 type Notice = { kind: "ok" | "error"; text: string; sig?: string } | null;
 
-function NoticeLine({ notice }: { notice: Notice }) {
+function NoticeLine({ notice, shake }: { notice: Notice; shake: number }) {
   if (!notice) return null;
   return (
-    <p role="status" data-testid="trade-notice" className={`mt-3 text-sm ${notice.kind === "ok" ? "text-ok" : "text-fade-deep"}`}>
+    <p
+      key={shake}
+      role="status"
+      data-testid="trade-notice"
+      className={`mt-4 rounded-2xl px-4 py-3 text-[14px] leading-snug ${
+        notice.kind === "ok" ? "bg-ink/10" : "shake bg-paper text-rust"
+      }`}
+    >
       {notice.text}{" "}
       {notice.sig && (
-        <a className="underline underline-offset-2" href={explorerTx(notice.sig)} target="_blank" rel="noreferrer">
+        <a className="font-medium underline underline-offset-2" href={explorerTx(notice.sig)} target="_blank" rel="noreferrer">
           View transaction
         </a>
       )}
@@ -44,18 +58,51 @@ function NoticeLine({ notice }: { notice: Notice }) {
   );
 }
 
-export function TradePanel({ call, now, onChanged }: { call: CallView; now: number; onChanged?: () => void }) {
+function Row({ k, v }: { k: string; v: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-1">
+      <dt className="opacity-75">{k}</dt>
+      <dd className="num font-medium">{v}</dd>
+    </div>
+  );
+}
+
+const sinceExpiry = (endTs: number, now: number) => {
+  const s = Math.max(0, now - endTs);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return s >= 3600 ? `${Math.floor(s / 3600)}h ${p(Math.floor((s % 3600) / 60))}m` : `${p(Math.floor(s / 60))}:${p(s % 60)}`;
+};
+
+export function TradePanel({ call, now, url, onChanged }: { call: CallView; now: number; url: string; onChanged?: () => void }) {
   const wallet = useActiveWallet();
   const { market, reload: reloadMarket } = useMarket(call.market);
   const { position, reload: reloadPosition } = usePosition(market);
   const [side, setSide] = useState<Side>("yes");
   const [amount, setAmount] = useState("5");
+  const [custom, setCustom] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  const [shake, setShake] = useState(0);
   const [sellQuote, setSellQuote] = useState<SellQuote | null>(null);
   const [sellPct, setSellPct] = useState<SellPortion>(100);
+  const [tx, setTx] = useState<TxState | null>(null);
+  const [claimed, setClaimed] = useState<number | null>(null);
+  const { share } = useShare(call, url);
+
+  // Landing cards link here with ?side=no; the mobile trade bar picks a side too.
+  useEffect(() => {
+    const s = new URLSearchParams(window.location.search).get("side");
+    if (s === "yes" || s === "no") setSide(s);
+    const pick = (e: Event) => {
+      setSide((e as CustomEvent<Side>).detail);
+      document.getElementById("trade")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    window.addEventListener("crier:trade-side", pick);
+    return () => window.removeEventListener("crier:trade-side", pick);
+  }, []);
 
   const open = !!market && !market.resolved && now < market.endTs;
+  const odds = market && open ? yesPrice(market, now) : call.yesPrice;
   const amountNum = Number(amount);
   const quote = useMemo(() => {
     if (!market || !open || !(amountNum > 0)) return null;
@@ -68,8 +115,15 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
 
   useEffect(() => setSellQuote(null), [position, side]);
 
-  const afterTx = async (text: string, sig: string) => {
+  /** Sign and send, moving the sheet from "sign" to "confirming". */
+  const send = (ixs: TransactionInstruction[]) => {
+    setTx({ stage: "signing" });
+    return wallet.send(ixs, { onSigned: () => setTx({ stage: "pending" }) });
+  };
+
+  const afterTx = async (text: string, sig: string, sheet: Omit<TxState, "stage" | "sig">) => {
     setNotice({ kind: "ok", text, sig });
+    setTx({ stage: "success", sig, ...sheet });
     await Promise.all([reloadMarket(), reloadPosition(position ?? { yesRaw: 0n, noRaw: 0n, usdcRaw: 0n }), wallet.refresh()]);
     onChanged?.();
   };
@@ -80,10 +134,17 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
     try {
       await fn();
     } catch (e) {
+      setTx(null);
       setNotice({ kind: "error", text: friendlyError(e) });
+      setShake((s) => s + 1);
     } finally {
       setBusy(null);
     }
+  };
+
+  const freshOdds = async (marketKey: PublicKey) => {
+    const info = await wallet.connection.getAccountInfo(marketKey).catch(() => null);
+    return info ? yesPrice(decodeMarket(info.data), Math.floor(Date.now() / 1000)) : null;
   };
 
   const buy = () =>
@@ -94,7 +155,7 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
       const attempt = async (m: MarketState) => {
         const q = quoteBuy({ market: m, now: Math.floor(Date.now() / 1000), amountUsdc: amountNum, side });
         const ixs = await buildBuyIxs(clients, { signer: wallet.publicKey!, market: marketKey, marketState: m, quote: q });
-        return { q, sig: await wallet.send(ixs) };
+        return { q, sig: await send(ixs) };
       };
       let res;
       try {
@@ -107,7 +168,13 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
         res = await attempt(decodeMarket(info.data));
       }
       const verb = side === "yes" ? "Backed" : "Faded";
-      await afterTx(`${verb} with ${mUsdc(amountNum)}. You hold about ${fmtTok(res.q.expectedOutRaw)} ${side.toUpperCase()}.`, res.sig);
+      const before = side === "yes" ? res.q.priceBefore : 1 - res.q.priceBefore;
+      const after = await freshOdds(marketKey);
+      const shares = `${fmtTok(res.q.expectedOutRaw)} ${side.toUpperCase()} shares`;
+      await afterTx(`${verb} with ${mUsdc(amountNum)}. You hold about ${fmtTok(res.q.expectedOutRaw)} ${side.toUpperCase()}.`, res.sig, {
+        title: `${verb} for ${money(amountNum)}`,
+        detail: after !== null ? `${shares} · odds moved ${pct(before)} → ${pct(after)} YES.` : `${shares}.`,
+      });
     });
 
   const prepareSell = (s: Side, percent: SellPortion = sellPct) =>
@@ -136,9 +203,12 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
         amountRaw: q.amountRaw,
         minOutRaw: q.minOutRaw,
       });
-      const sig = await wallet.send([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }), ix]);
+      const sig = await send([ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 }), ix]);
       setSellQuote(null);
-      await afterTx(`Sold ${fmtTok(q.amountRaw)} ${q.side.toUpperCase()} for about ${fmtTok(q.expectedOutRaw)} mUSDC.`, sig);
+      await afterTx(`Sold ${fmtTok(q.amountRaw)} ${q.side.toUpperCase()} for about ${fmtTok(q.expectedOutRaw)} mUSDC.`, sig, {
+        title: `Sold ${fmtTok(q.amountRaw)} ${q.side.toUpperCase()}`,
+        detail: `About ${fmtTok(q.expectedOutRaw)} mUSDC back in your wallet.`,
+      });
     });
 
   const resolve = () =>
@@ -147,9 +217,13 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
         call: { caller: new PublicKey(call.caller), pmMarket: new PublicKey(call.market), asset: call.asset, feedId: "" },
         resolver: wallet.publicKey!,
       });
-      const sig = await wallet.send([ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), ix]);
-      await afterTx("Settled from the Pyth price account.", sig);
+      const sig = await send([ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), ix]);
+      await afterTx("Settled from the Pyth price account.", sig, { title: "Settled from Pyth", detail: "The market is resolved on-chain." });
     });
+
+  const yes = position?.yesRaw ?? 0n;
+  const no = position?.noRaw ?? 0n;
+  const winning = call.outcome === "yes" ? yes : call.outcome === "no" ? no : 0n;
 
   const settle = () =>
     run("settle", async () => {
@@ -158,27 +232,82 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
         market: new PublicKey(call.market),
         marketState: market!,
       });
-      const sig = await wallet.send(ixs);
-      await afterTx("Claimed. Your winnings are in your wallet.", sig);
+      const paid = toUsdc(winning);
+      const sig = await send(ixs);
+      if (paid > 0) setClaimed(paid);
+      await afterTx("Claimed. Your winnings are in your wallet.", sig, {
+        title: paid > 0 ? `Claimed ${money(paid)}` : "Cleared",
+        detail: paid > 0 ? `${mUsdc(paid)} sent to your wallet.` : "Your losing tokens are cleared.",
+      });
     });
 
-  const yes = position?.yesRaw ?? 0n;
-  const no = position?.noRaw ?? 0n;
-  const winning = call.outcome === "yes" ? yes : call.outcome === "no" ? no : 0n;
+  const closeSheet = useCallback(() => setTx(null), []);
+
   const ready = wallet.status === "ready" && !!wallet.publicKey;
   // A first trade opens two token accounts (~0.004 SOL); below this the fee cannot be paid.
   const lowSol = !!wallet.balances && wallet.balances.sol < 0.0025;
   const lowUsdc = !!wallet.balances && amountNum > wallet.balances.usdc;
   const lowFunds = lowSol || lowUsdc;
+  const resolved = call.phase === "resolved" && !!market?.resolved;
+  const held = yes > 0n || no > 0n;
+  const stuck = call.phase === "voidable" || call.phase === "stale";
+
+  const tone = open
+    ? "bg-accent text-ink"
+    : resolved
+      ? claimed !== null || !held
+        ? "bg-ink text-paper"
+        : winning > 0n
+          ? "bg-accent text-ink"
+          : "bg-paper-deep text-ink"
+      : stuck
+        ? "bg-fade text-ink"
+        : "bg-accent text-ink";
+  const big = "press flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-4 text-[17px] font-semibold disabled:opacity-40";
+
+  const positionRows = (
+    <ul className="mt-3 space-y-3">
+      {(
+        [
+          ["yes", yes],
+          ["no", no],
+        ] as [Side, bigint][]
+      )
+        .filter(([, raw]) => raw > 0n)
+        .map(([s, raw]) => (
+          <li key={s} className="flex items-center justify-between gap-3">
+            <span>
+              <strong className="num text-[17px]">
+                {fmtTok(raw)} {s.toUpperCase()}
+              </strong>{" "}
+              <span className="text-[13px] opacity-70">pays {fmtTok(raw)} mUSDC if {s === "yes" ? "it hits" : "it misses"}</span>
+            </span>
+            {open && (
+              <button
+                type="button"
+                data-testid={`sell-${s}`}
+                disabled={!!busy}
+                onClick={() => prepareSell(s, 100)}
+                className="press shrink-0 rounded-full border border-ink/40 px-4 py-1.5 text-[14px] font-medium hover:bg-ink hover:text-paper disabled:opacity-40"
+              >
+                {busy === "quote-sell" ? "Pricing…" : "Sell"}
+              </button>
+            )}
+          </li>
+        ))}
+    </ul>
+  );
 
   return (
-    <section aria-label="Trade" className="rounded-3xl bg-white p-5 shadow-[0_18px_40px_-24px_rgb(27_23_64/0.45)] sm:p-6">
+    <section id="trade" aria-label="Trade" className={`scroll-mt-32 rounded-[28px] p-5 transition-colors sm:p-7 ${tone}`}>
       {open && (
         <>
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Side">
+          {odds !== null && odds !== undefined && <OddsBar yes={odds} tone="orange" />}
+
+          <div className="mt-6 grid grid-cols-2 gap-1 rounded-2xl bg-ink/10 p-1.5" role="radiogroup" aria-label="Side">
             {(["yes", "no"] as Side[]).map((s) => {
               const active = side === s;
-              const p = quote && s === side ? quote.priceBefore : null;
+              const p = odds != null ? (s === "yes" ? odds : 1 - odds) : null;
               return (
                 <button
                   key={s}
@@ -187,73 +316,74 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
                   aria-checked={active}
                   data-testid={s === "yes" ? "side-back" : "side-fade"}
                   onClick={() => setSide(s)}
-                  className={`rounded-2xl px-4 py-3 text-left transition-colors ${
-                    active
-                      ? s === "yes"
-                        ? "bg-back text-white"
-                        : "bg-fade text-white"
-                      : "bg-paper text-ink-soft hover:bg-paper-deep"
+                  className={`press rounded-xl px-3 py-3.5 text-[16px] font-semibold ${
+                    active ? "bg-ink text-paper shadow-[0_6px_18px_-8px_rgb(0_0_0/0.6)]" : "text-ink/70 hover:bg-ink/10"
                   }`}
                 >
-                  <span className="block font-display text-3xl font-extrabold leading-none">{s === "yes" ? "Back" : "Fade"}</span>
-                  <span className="mt-1 block text-sm opacity-90">
-                    {s === "yes" ? "It happens" : "It doesn't"}
-                    {p !== null && ` at ${pct(p)}`}
-                  </span>
+                  {s === "yes" ? "Back" : "Fade"}
+                  {p !== null && <span className="num font-normal"> · {cents(p)}</span>}
                 </button>
               );
             })}
           </div>
 
-          <label className="mt-5 block text-sm font-medium text-ink-soft" htmlFor="amount">
-            Amount in mUSDC
+          <label className="mt-6 block text-[14px] font-medium opacity-80" htmlFor="amount">
+            Amount (mUSDC)
           </label>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {PRESETS.map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setAmount(String(v))}
-                aria-pressed={amountNum === v}
-                className={`rounded-full px-4 py-2 text-sm font-semibold ${
-                  amountNum === v ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-paper-deep"
-                }`}
-              >
-                {v}
-              </button>
-            ))}
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {PRESETS.map((v) => {
+              const on = !custom && amountNum === v;
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => {
+                    setCustom(false);
+                    setAmount(String(v));
+                  }}
+                  aria-pressed={on}
+                  className={`press num rounded-xl py-3 text-[15px] ${on ? "border-2 border-ink font-bold" : "border border-ink/25 hover:border-ink/60"}`}
+                >
+                  ${v}
+                </button>
+              );
+            })}
             <input
               id="amount"
               inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-              className="w-28 rounded-full border border-rule bg-paper px-4 py-2 text-sm font-semibold focus:border-ink focus:outline-none"
+              placeholder="Custom"
+              value={custom ? amount : ""}
+              onFocus={() => setCustom(true)}
+              onChange={(e) => {
+                setCustom(true);
+                setAmount(e.target.value.replace(/[^0-9.]/g, ""));
+              }}
+              className={`num w-full min-w-0 rounded-xl bg-transparent px-2 py-3 text-center text-[15px] placeholder:text-ink/60 focus:outline-none ${
+                custom ? "border-2 border-ink font-bold" : "border border-ink/25"
+              }`}
               aria-describedby="quote"
             />
           </div>
 
-          <p id="quote" className="mt-4 min-h-[3rem] text-sm text-ink-soft" data-testid="quote">
+          <div id="quote" className="mt-5 min-h-[8.5rem] rounded-2xl bg-ink/10 px-4 py-3 text-[15px]" data-testid="quote">
             {quote ? (
-              <>
-                You get about <strong className="text-ink">{fmtTok(quote.expectedOutRaw)} {side === "yes" ? "YES" : "NO"}</strong>, worth{" "}
-                <strong className="text-ink">{mUsdc(quote.payoutIfWin)}</strong> if the call {side === "yes" ? "hits" : "misses"}.
-                {" "}That is {quote.avgPrice.toFixed(2)} mUSDC per token, fee included.
-              </>
-            ) : amountNum > 0 ? (
-              "Reading the market…"
+              <dl>
+                <Row k="You get" v={`${fmtTok(quote.expectedOutRaw)} ${side === "yes" ? "YES" : "NO"}`} />
+                <Row k="Payout if right" v={money(quote.payoutIfWin)} />
+                <Row k="Caller fee (1%)" v={money(amountNum * 0.01)} />
+                <Row k="Max slippage" v="1%" />
+              </dl>
             ) : (
-              "Enter an amount."
+              <p className="py-2 opacity-75">{amountNum > 0 ? "Reading the market…" : "Pick an amount."}</p>
             )}
-          </p>
+          </div>
 
           <button
             type="button"
             data-testid="trade-submit"
             disabled={!ready || !quote || !!busy || !!lowFunds}
             onClick={buy}
-            className={`mt-2 w-full rounded-2xl px-5 py-4 font-display text-2xl font-extrabold text-white disabled:opacity-40 ${
-              side === "yes" ? "bg-back hover:bg-back-deep" : "bg-fade hover:bg-fade-deep"
-            }`}
+            className={`${big} mt-5 bg-ink text-paper hover:bg-char`}
           >
             {busy === "buy"
               ? "Sending…"
@@ -263,7 +393,7 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
                   ? "Needs devnet SOL for the fee"
                   : lowUsdc
                     ? "Not enough mUSDC"
-                    : `${side === "yes" ? "Back" : "Fade"} with ${amountNum > 0 ? amountNum : 0} mUSDC`}
+                    : `${side === "yes" ? "Back" : "Fade"} for ${money(amountNum > 0 ? amountNum : 0)}`}
           </button>
           {ready && lowFunds && (
             <button
@@ -271,15 +401,15 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
               data-testid="trade-topup"
               disabled={wallet.status === "funding"}
               onClick={() => void wallet.topUp()}
-              className="mt-2 w-full rounded-2xl bg-paper px-5 py-3 text-sm font-semibold text-ink hover:bg-paper-deep disabled:opacity-50"
+              className={`${big} mt-2 border border-ink/40 hover:bg-ink/10`}
             >
               {wallet.status === "funding" ? "Sending test funds…" : "Get devnet test funds"}
             </button>
           )}
           {wallet.kind === "burner" && (
-            <p className="mt-3 text-center text-sm text-muted" data-testid="wallet-hint">
-              Trading with a test wallet in this browser.{" "}
-              <button type="button" data-testid="use-own-wallet" onClick={openWalletMenu} className="font-semibold text-ink underline underline-offset-2">
+            <p className="mt-3 text-center text-[13px] opacity-80" data-testid="wallet-hint">
+              Trading with the instant wallet in this browser.{" "}
+              <button type="button" data-testid="use-own-wallet" onClick={openWalletMenu} className="font-semibold underline underline-offset-2">
                 Use your own wallet
               </button>
             </p>
@@ -289,55 +419,92 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
 
       {!open && call.phase === "resolvable" && (
         <div>
-          <p className="text-ink-soft">Time is up. Anyone can settle this call from the Pyth price account now.</p>
-          <button
-            type="button"
-            data-testid="resolve"
-            disabled={!ready || !!busy}
-            onClick={resolve}
-            className="mt-3 w-full rounded-2xl bg-ink px-5 py-4 font-display text-2xl font-extrabold text-paper disabled:opacity-40"
-          >
-            {busy === "resolve" ? "Settling…" : "Settle from Pyth"}
+          <p className="kicker text-ink/70">Awaiting settlement</p>
+          <p className="num mt-3 text-[44px] leading-none font-bold sm:text-[56px]">{sinceExpiry(call.endTs, now)}</p>
+          <p className="text-[13px] opacity-70">since expiry</p>
+          <p className="display mt-4 text-[34px]">Waiting for price</p>
+          <p className="mt-2 text-[15px] leading-snug opacity-85">
+            The keeper settles from the first Pyth {call.asset}/USD price published within{" "}
+            {call.asset ? FEEDS[call.asset].maxPublishDelay : 75} s after expiry. Anyone can do it.
+          </p>
+          <button type="button" data-testid="resolve" disabled={!ready || !!busy} onClick={resolve} className={`${big} mt-5 bg-ink text-paper hover:bg-char`}>
+            {busy === "resolve" ? "Settling…" : (
+              <>
+                Resolve now <ArrowRight className="h-5 w-5" />
+              </>
+            )}
           </button>
         </div>
       )}
 
-      {(yes > 0n || no > 0n) && (
-        <div className="mt-6 border-t border-rule pt-4" data-testid="position">
-          <h3 className="text-sm font-semibold text-ink-soft">Your position</h3>
-          <ul className="mt-2 space-y-2">
-            {(
-              [
-                ["yes", yes],
-                ["no", no],
-              ] as [Side, bigint][]
-            )
-              .filter(([, raw]) => raw > 0n)
-              .map(([s, raw]) => (
-                <li key={s} className="flex items-center justify-between gap-3">
-                  <span>
-                    <strong className={s === "yes" ? "text-back" : "text-fade"}>
-                      {fmtTok(raw)} {s.toUpperCase()}
-                    </strong>{" "}
-                    <span className="text-sm text-muted">pays {fmtTok(raw)} mUSDC if {s === "yes" ? "it hits" : "it misses"}</span>
-                  </span>
-                  {open && (
-                    <button
-                      type="button"
-                      data-testid={`sell-${s}`}
-                      disabled={!!busy}
-                      onClick={() => prepareSell(s, 100)}
-                      className="shrink-0 rounded-full bg-paper px-4 py-1.5 text-sm font-semibold hover:bg-paper-deep disabled:opacity-40"
-                    >
-                      {busy === "quote-sell" ? "Pricing…" : "Sell"}
-                    </button>
-                  )}
-                </li>
-              ))}
-          </ul>
+      {stuck && !resolved && (
+        <div>
+          <p className="kicker text-ink/70">Stale</p>
+          <p className="display mt-3 text-[34px]">No price in window</p>
+          <p className="mt-2 text-[15px] leading-snug opacity-85">
+            No Pyth price landed inside the window after expiry. An admin settles calls like this after 24 hours; they are
+            marked admin-settled and do not count toward the caller&apos;s record.
+          </p>
+        </div>
+      )}
+
+      {resolved && (
+        <div>
+          <p className={`kicker ${tone.includes("text-paper") ? "text-paper/60" : "text-ink/60"}`}>
+            {held || claimed !== null ? "Your position" : "Settled"}
+          </p>
+          {claimed !== null ? (
+            <>
+              <p className="num mt-3 text-[44px] leading-none font-bold text-accent">+{money(claimed)}</p>
+              <p className="text-[13px] opacity-70">sent to your wallet</p>
+              <p className="display mt-4 text-[38px]">Paid out.</p>
+              <button type="button" onClick={share} className={`${big} mt-5 bg-accent text-ink hover:bg-accent-deep`}>
+                Share result card <ArrowRight className="h-5 w-5" />
+              </button>
+            </>
+          ) : held ? (
+            <>
+              <p className="display mt-2 text-[38px]">{winning > 0n ? "You were right." : "Not this time."}</p>
+              <div className="mt-4 rounded-2xl bg-ink/10 px-4 py-3" data-testid="position">
+                {positionRows}
+                {winning > 0n && (
+                  <dl className="mt-3 border-t border-ink/15 pt-2 text-[15px]">
+                    <Row k="Payout" v={mUsdc(toUsdc(winning))} />
+                  </dl>
+                )}
+              </div>
+              <button
+                type="button"
+                data-testid="claim"
+                disabled={!ready || !!busy}
+                onClick={settle}
+                className={`${big} mt-5 ${winning > 0n ? "bg-ink text-paper hover:bg-char" : "border border-ink/40 hover:bg-ink/10"}`}
+              >
+                {busy === "settle" ? "Claiming…" : winning > 0n ? `Claim ${money(toUsdc(winning))}` : "Clear losing tokens"}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="display mt-2 text-[38px]">
+                {call.outcome === "yes" ? "The call hit." : "The call missed."}
+              </p>
+              <p className="mt-2 text-[15px] opacity-75">
+                Settled {call.outcome.toUpperCase()}
+                {call.resolvedPrice !== null && <> at {usd(call.resolvedPrice)} (Pyth)</>}
+                {call.adminResolved && " by the admin after the price window was missed"}. You had no position on this call.
+              </p>
+            </>
+          )}
+        </div>
+      )}
+
+      {open && held && (
+        <div className="mt-6 border-t border-ink/20 pt-5" data-testid="position">
+          <p className="kicker text-ink/70">Your position</p>
+          {positionRows}
           {sellQuote && (
-            <div className="mt-3 rounded-2xl bg-paper p-3 text-sm">
-              <div className="mb-2 flex gap-2" role="radiogroup" aria-label="How much to sell">
+            <div className="drop-in mt-4 rounded-2xl bg-ink/10 p-4 text-[14px]">
+              <div className="mb-3 flex gap-2" role="radiogroup" aria-label="How much to sell">
                 {SELL_PORTIONS.map((p) => (
                   <button
                     key={p}
@@ -347,8 +514,8 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
                     data-testid={`sell-pct-${p}`}
                     disabled={!!busy}
                     onClick={() => prepareSell(sellQuote.side, p)}
-                    className={`rounded-full px-3 py-1 font-semibold disabled:opacity-40 ${
-                      sellPct === p ? "bg-ink text-paper" : "bg-white text-ink hover:bg-paper-deep"
+                    className={`press num rounded-full px-3.5 py-1 font-medium disabled:opacity-40 ${
+                      sellPct === p ? "bg-ink text-paper" : "border border-ink/30 hover:bg-ink/10"
                     }`}
                   >
                     {p === 100 ? "All" : `${p}%`}
@@ -356,38 +523,33 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
                 ))}
               </div>
               Sell {fmtTok(sellQuote.amountRaw)} {sellQuote.side.toUpperCase()} for about{" "}
-              <strong>{fmtTok(sellQuote.expectedOutRaw)} mUSDC</strong>?
-              <div className="mt-2 flex gap-2">
+              <strong className="num">{fmtTok(sellQuote.expectedOutRaw)} mUSDC</strong>?
+              <div className="mt-3 flex gap-2">
                 <button
                   type="button"
                   data-testid="sell-confirm"
                   disabled={!!busy}
                   onClick={sell}
-                  className="rounded-full bg-ink px-4 py-1.5 font-semibold text-paper disabled:opacity-40"
+                  className="press rounded-full bg-ink px-5 py-2 font-semibold text-paper disabled:opacity-40"
                 >
                   {busy === "sell" ? "Selling…" : "Sell now"}
                 </button>
-                <button type="button" onClick={() => setSellQuote(null)} className="rounded-full px-4 py-1.5 hover:bg-paper-deep">
+                <button type="button" onClick={() => setSellQuote(null)} className="press rounded-full px-4 py-2 hover:bg-ink/10">
                   Keep it
                 </button>
               </div>
             </div>
           )}
-          {market?.resolved && call.phase === "resolved" && (
-            <button
-              type="button"
-              data-testid="claim"
-              disabled={!ready || !!busy}
-              onClick={settle}
-              className="mt-4 w-full rounded-2xl bg-ok px-5 py-3 font-display text-2xl font-extrabold text-white disabled:opacity-40"
-            >
-              {busy === "settle" ? "Claiming…" : winning > 0n ? `Claim ${fmtTok(winning)} mUSDC` : "Clear losing tokens"}
-            </button>
-          )}
         </div>
       )}
 
-      <NoticeLine notice={notice} />
+      <NoticeLine notice={notice} shake={shake} />
+
+      {(open || resolved) && (
+        <ShareActions call={call} url={url} className={`mt-5 ${tone.includes("text-paper") ? "text-paper" : "text-ink"}`} />
+      )}
+
+      {tx && <TxSheet tx={tx} onClose={closeSheet} onShare={share} />}
     </section>
   );
 }

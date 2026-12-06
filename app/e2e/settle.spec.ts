@@ -30,7 +30,7 @@ test("open: short call, Back and Fade", async ({ page }) => {
   await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
 
-  await page.getByRole("radio", { name: "Pick a time" }).click();
+  await page.getByRole("radio", { name: /^Custom/ }).click();
   const local = await page.evaluate(() => {
     const d = new Date(Date.now() + 18 * 60_000);
     const p = (n: number) => String(n).padStart(2, "0");

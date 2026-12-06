@@ -1,21 +1,26 @@
 import { pct } from "./format";
 
-/** Back (YES) vs Fade (NO) split; the crowd's current odds on the call. */
-export function OddsBar({ yes, size = "md" }: { yes: number; size?: "sm" | "md" }) {
+/** The crowd's odds on the call: YES (Back) against NO (Fade). */
+export function OddsBar({ yes, tone = "orange", size = "lg" }: { yes: number; tone?: "orange" | "dark" | "light"; size?: "sm" | "lg" }) {
   const y = Math.min(0.99, Math.max(0.01, yes));
+  const colors = {
+    orange: { yes: "text-ink", no: "text-ink/45", fill: "bg-ink", rest: "bg-paper/45" },
+    dark: { yes: "text-paper", no: "text-fade", fill: "bg-paper", rest: "bg-fade" },
+    light: { yes: "text-ink", no: "text-ink/45", fill: "bg-ink", rest: "bg-ink/15" },
+  }[tone];
   return (
-    <div className={size === "sm" ? "text-xs" : "text-sm"}>
-      <div className="flex justify-between font-semibold">
-        <span className="text-back">Back {pct(y)}</span>
-        <span className="text-fade">Fade {pct(1 - y)}</span>
+    <div>
+      <div className={`display flex items-baseline justify-between ${size === "lg" ? "text-[40px] sm:text-[52px]" : "text-2xl"}`}>
+        <span className={colors.yes}>{pct(y)} YES</span>
+        <span className={colors.no}>{pct(1 - y)} NO</span>
       </div>
       <div
-        className={`mt-1 flex overflow-hidden rounded-full ${size === "sm" ? "h-1.5" : "h-2.5"}`}
+        className={`mt-3 flex overflow-hidden rounded-full ${size === "lg" ? "h-2.5" : "h-1.5"}`}
         role="img"
         aria-label={`Back ${pct(y)}, Fade ${pct(1 - y)}`}
       >
-        <div className="bg-back" style={{ width: `${y * 100}%` }} />
-        <div className="bg-fade" style={{ width: `${(1 - y) * 100}%` }} />
+        <div className={`${colors.fill} transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)]`} style={{ width: `${y * 100}%` }} />
+        <div className={`${colors.rest} flex-1`} />
       </div>
     </div>
   );
