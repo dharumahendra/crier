@@ -20,6 +20,7 @@ import { getClients } from "@/lib/clients";
 import { explorerTx } from "@/lib/env";
 import { friendlyError, isSlippage } from "@/lib/txError";
 import { useActiveWallet } from "@/wallet/WalletContext";
+import { openWalletMenu } from "@/wallet/WalletOptions";
 import { useMarket, usePosition } from "./useMarket";
 import { mUsdc, pct } from "./format";
 import { SELL_PORTIONS, sellPortion, type SellPortion } from "@/lib/portion";
@@ -274,6 +275,14 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
             >
               {wallet.status === "funding" ? "Sending test funds…" : "Get devnet test funds"}
             </button>
+          )}
+          {wallet.kind === "burner" && (
+            <p className="mt-3 text-center text-sm text-muted" data-testid="wallet-hint">
+              Trading with a test wallet in this browser.{" "}
+              <button type="button" data-testid="use-own-wallet" onClick={openWalletMenu} className="font-semibold text-ink underline underline-offset-2">
+                Use your own wallet
+              </button>
+            </p>
           )}
         </>
       )}

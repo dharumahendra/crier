@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { useActiveWallet } from "./WalletContext";
+import { WalletOptions } from "./WalletOptions";
 
 export const shortAddr = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const fmt = (n: number, d = 2) => n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -19,13 +19,18 @@ export function WalletChip() {
     const close = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    // Opened from elsewhere on the page (e.g. the trade panel): bring the menu into view.
+    const show = () => {
+      setOpen(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    window.addEventListener("crier:open-wallet", show);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      window.removeEventListener("crier:open-wallet", show);
+    };
   }, []);
-
-  const installed = adapter.wallets.filter(
-    (x) => x.readyState === WalletReadyState.Installed || x.readyState === WalletReadyState.Loadable,
-  );
   const label =
     w.status === "funding" ? "Getting test funds…" : w.status === "loading" || !w.publicKey ? "Loading wallet…" : null;
 
@@ -51,7 +56,7 @@ export function WalletChip() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-72 rounded-xl border border-rule bg-white p-4 text-sm shadow-[0_12px_32px_-12px_rgb(27_23_64/0.35)]">
+        <div data-testid="wallet-menu" className="absolute right-0 z-30 mt-2 max-h-[80vh] w-80 overflow-y-auto rounded-xl border border-rule bg-white p-4 text-sm shadow-[0_12px_32px_-12px_rgb(27_23_64/0.35)]">
           {w.publicKey && (
             <p className="text-muted">
               {w.kind === "burner" ? "Test wallet in this browser" : "Connected wallet"}{" "}
@@ -98,30 +103,8 @@ export function WalletChip() {
                 {copied ? "Secret key copied" : "Copy secret key (import into Phantom or Solflare)"}
               </button>
               <p className="mt-4 font-medium">Use your own wallet</p>
-              {installed.length === 0 ? (
-                <p className="mt-1 text-muted">
-                  No wallet extension found. Open this page in the Solflare or Phantom app, or keep using the test wallet.
-                </p>
-              ) : (
-                <ul className="mt-2 space-y-1">
-                  {installed.map((x) => (
-                    <li key={x.adapter.name}>
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-paper"
-                        onClick={async () => {
-                          adapter.select(x.adapter.name);
-                          setOpen(false);
-                        }}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={x.adapter.icon} alt="" className="h-5 w-5" />
-                        Connect {x.adapter.name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <p className="mt-0.5 text-xs text-muted">Any Solana wallet works. Your test funds stay in this browser.</p>
+              <WalletOptions onDone={() => setOpen(false)} />
               <p className="mt-2 text-xs text-muted">Switch the wallet to devnet before trading.</p>
             </>
           ) : (

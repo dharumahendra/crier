@@ -53,3 +53,22 @@ test("stats lists every trade with an origin", async ({ page }) => {
   expect(j.trades.length).toBeGreaterThan(0);
   expect(Object.keys(j.totals).sort()).toEqual(["builder", "independent", "self"]);
 });
+// Wallet choice: the four supported wallets are always offered; without an extension
+// desktop gets install links and a phone gets links that reopen the page in the wallet app.
+test("wallet menu offers Solflare, Phantom, Backpack and MetaMask", async ({ page }, info) => {
+  const call = (await (await page.request.get("/api/snapshot")).json()).calls.find((c: { phase: string }) => c.phase === "live");
+  test.skip(!call, "needs a live call");
+  await page.goto(`/c/${call.address}`);
+  await page.keyboard.press("Shift");
+  await expect(page.getByTestId("use-own-wallet")).toBeVisible({ timeout: 90_000 });
+  await page.getByTestId("use-own-wallet").click();
+  await expect(page.getByTestId("wallet-menu")).toBeInViewport({ timeout: 5000 });
+  const mobile = info.project.name === "mobile";
+  for (const name of ["solflare", "phantom", "backpack"]) {
+    const opt = page.getByTestId(`wallet-option-${name}`);
+    await expect(opt).toHaveAttribute("data-action", mobile ? "open-app" : "install");
+    if (mobile) await expect(opt.getByRole("link")).toHaveAttribute("href", new RegExp(`/ul/(v1/)?browse/${encodeURIComponent("http").slice(0, 4)}`));
+  }
+  await expect(page.getByTestId("wallet-option-metamask")).toHaveAttribute("data-action", mobile ? "desktop-only" : "install");
+  await page.screenshot({ path: `../target/e2e-wallet-menu-${info.project.name}.png` });
+});
