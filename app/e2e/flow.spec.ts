@@ -32,6 +32,8 @@ test("TC-W08 + TC-W05 + TC-W07: create a call, back it, sell", async ({ page }, 
   await page.waitForURL(/\/c\/\w+/, { timeout: 120_000 });
   await expect(page.getByTestId("call-headline")).toContainText("SOL above");
   console.log(`call page: ${page.url()}`);
+  // FR-35: Phoenix mark price next to the Pyth price.
+  await expect(page.getByTestId("phoenix-mark")).toContainText("$", { timeout: 60_000 });
 
   // Back with 5 mUSDC.
   await page.getByTestId("side-back").click();

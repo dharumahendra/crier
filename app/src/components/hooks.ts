@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { decodePriceUpdateV2, priceToNumber, FEEDS, type AssetSymbol } from "@crier/core";
 import type { SnapshotDto } from "@/lib/server/chain";
+import type { PhoenixSummary } from "@/lib/phoenix";
 import { useActiveWallet } from "@/wallet/WalletContext";
 
 /** Calls + caller records from the chain (via the cached API route). */
@@ -77,4 +78,26 @@ export function useNow(tickMs = 1000) {
     return () => clearInterval(t);
   }, [tickMs]);
   return now;
+}
+
+/** Phoenix perp mark price for the asset (mainnet, public API via /api/phoenix). */
+export function usePhoenix(asset: AssetSymbol | null, intervalMs = 15_000) {
+  const [data, setData] = useState<PhoenixSummary | null>(null);
+  useEffect(() => {
+    const symbol = asset ? FEEDS[asset].phoenixSymbol : null;
+    if (!symbol) return;
+    let stop = false;
+    const load = () =>
+      fetch(`/api/phoenix?symbol=${symbol}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => !stop && j && setData(j))
+        .catch(() => {});
+    void load();
+    const t = setInterval(load, intervalMs);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [asset, intervalMs]);
+  return data;
 }

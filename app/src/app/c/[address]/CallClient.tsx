@@ -6,21 +6,29 @@ import { Outcome } from "@/components/CallRow";
 import { PriceChart } from "@/components/PriceChart";
 import { ShareBar } from "@/components/ShareBar";
 import { TradePanel } from "@/components/TradePanel";
-import { useLivePrice, useNow, useSnapshot } from "@/components/hooks";
+import { useLivePrice, useNow, usePhoenix, useSnapshot } from "@/components/hooks";
 import { useMarket } from "@/components/useMarket";
 import { yesPrice } from "@crier/core";
 import { deadline, record, shortAddr, timeLeft, usd } from "@/components/format";
 import { HOUSE_CALLER } from "@/lib/env";
 
-function Distance({ call, price }: { call: CallView; price: number }) {
+function Distance({ call, price, phoenixMark }: { call: CallView; price: number; phoenixMark: number | null }) {
   const winning = call.direction === "above" ? price > call.target : price < call.target;
   const diff = ((price - call.target) / call.target) * 100;
   return (
-    <p className="text-ink-soft">
-      Pyth now <strong className="text-ink tabular-nums" data-testid="live-price">{usd(price)}</strong>,{" "}
-      {Math.abs(diff).toFixed(2)}% {diff >= 0 ? "above" : "below"} the target. If it ended now, the call would{" "}
-      <strong className={winning ? "text-back" : "text-fade"}>{winning ? "hit" : "miss"}</strong>.
-    </p>
+    <div className="space-y-1">
+      <p className="text-ink-soft">
+        Pyth now <strong className="text-ink tabular-nums" data-testid="live-price">{usd(price)}</strong>,{" "}
+        {Math.abs(diff).toFixed(2)}% {diff >= 0 ? "above" : "below"} the target. If it ended now, the call would{" "}
+        <strong className={winning ? "text-back" : "text-fade"}>{winning ? "hit" : "miss"}</strong>.
+      </p>
+      {phoenixMark !== null && (
+        <p className="text-sm text-muted" data-testid="phoenix-mark">
+          {call.asset} perp on Phoenix (mainnet): mark <span className="tabular-nums text-ink-soft">{usd(phoenixMark)}</span>. The
+          call settles on Pyth only.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -30,6 +38,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
   const call = data?.calls.find((c) => c.address === initial.address) ?? initial;
   const caller: CallerRecord | undefined = data?.callers[call.caller];
   const { live, history } = useLivePrice(call.asset);
+  const phoenix = usePhoenix(call.phase === "resolved" ? null : call.asset);
   const { market } = useMarket(call.market);
   const odds = market && !market.resolved && now < market.endTs ? yesPrice(market, now) : call.yesPrice;
   const phase = call.phase === "live" && now >= call.endTs ? "resolvable" : call.phase;
@@ -62,7 +71,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
       </p>
 
       <div className="mt-6 space-y-3">
-        {live && phase !== "resolved" && <Distance call={call} price={live.price} />}
+        {live && phase !== "resolved" && <Distance call={call} price={live.price} phoenixMark={phoenix?.markPrice ?? null} />}
         {odds !== null && odds !== undefined ? <OddsBar yes={odds} /> : <Outcome call={shown} />}
       </div>
 
