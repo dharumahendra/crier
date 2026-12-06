@@ -11,7 +11,7 @@ Live app: https://crier-sol.vercel.app
 | UAT-01 | Make a call and share it | yes | Builder only so far; needs caller participants | E2E `flow.spec.ts` (create → back → sell, about 25 s) |
 | UAT-02 | New follower trades within 60 s of opening a link | yes | Builder only so far | Perf: see "Measurements" |
 | UAT-03 | Back from Solflare on a phone | yes | **Passed after fix F-01** (6 Dec, iOS Solflare) | Swaps at 11:06:31 and 11:07:06 WIB from `5cMU…aRY8` |
-| UAT-04 | Sell part of a position | no | Builder only (E2E sells the full position) | `flow.spec.ts` |
+| UAT-04 | Sell part of a position | no | Builder: passes after F-08 (sell 50%, then the rest) | `flow.spec.ts` |
 | UAT-05 | Resolve and claim | yes | Passed (keeper resolved in 18 to 49 s; claim through the UI) | `settle.spec.ts`; keeper `resolve_ok` logs, 6 Dec 03:02 and 03:04 UTC |
 | UAT-06 | Caller checks and withdraws fees | yes | Passed through the UI (builder) | `settle.spec.ts` |
 | UAT-07 | Pick a trustworthy caller | no | Open | `/callers`, `/u/<caller>` |
@@ -29,6 +29,7 @@ Live app: https://crier-sol.vercel.app
 | F-04 | 6 Dec 11:30 | Operator | The drip limit of 3 per IP per hour is too strict on Indonesian mobile carriers, where many users share one IP (CGNAT). | Medium | Raised to 20/h on Vercel; the shared daily budget (Upstash) stays the real cap | Config |
 | F-05 | 6 Dec 10:10 | E2E settle run | After collecting liquidity, the "Collect" button stayed visible, because the pm-AMM LP position account is not closed. | Low | `4764f89`: `lpHasPending` checks what is still owed (real devnet fixtures) | E2E asserts the button disappears |
 | F-06 | 6 Dec 10:35 | Smoke test of the Vercel deploy | Vercel had no env vars: relayer 503, no SOL drip (new users could not trade), share cards pointed to localhost. | Critical | Env set and redeployed; E2E run against production | 13/13 E2E passed on `crier-sol.vercel.app` |
+| F-08 | 6 Dec 12:20 | Review against UAT-04 | Sell always sold the whole position, so `sell half` was impossible. | Medium | `43f0dc5`: 25% / 50% / All picker, re-quoted by simulation | E2E sells half, checks the rest, sells the rest |
 | F-07 | 6 Dec 10:05 | Keeper logs | Two keepers ran with the same key (local and Railway), so house calls could double. | Low | Local keeper stopped; Railway is the only keeper | Railway logs |
 
 ## Measurements

@@ -35,7 +35,7 @@ Distribution is a link: anyone who opens it gets a funded devnet test wallet and
 - The caller PDA is `market.authority`. Only the program can resolve, and only from a Pyth price published inside `[end_ts, end_ts + max_publish_delay]`, so no one can submit an outcome.
 - Quotes mirror pm-AMM's accrual (`compute_accrual`). Reserves are stored as of `last_accrual_ts`, and the naive SDK recipe drifts by up to about 31% on idle markets; Crier's `quoteBuy` matches devnet simulations.
 - Sells are quoted by simulating the swap, because the SDK's estimator is USDC-in only.
-- On-chain traction (devnet, _update_): **8 calls, 36 trades, 92 mUSDC volume, 9 unique traders**. Method: the `/stats` page reads Crier call accounts, successful pm-AMM swap transactions on those markets, and the caller fee accounts. Test wallets used by the builder are included, and the page splits in-browser test wallets from connected wallets.
+- On-chain traction (devnet, _update_ from https://crier-sol.vercel.app/stats): **_N_ independent trades from _N_ wallets** (plus _N_ trades by the Crier team and by callers on their own calls, labelled). Every trade is listed on `/stats` with its explorer link and downloadable as JSON from `/api/stats/trades`, with the team's wallets named, so the numbers can be checked against the chain.
 
 ## Why Solana
 

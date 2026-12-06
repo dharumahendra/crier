@@ -50,3 +50,13 @@ Project `crier-project`, services `@crier/app` (inactive) and `@crier/keeper`, b
 - Paste a call link into Telegram or X to check the share card.
 - Watch the keeper log for `resolve_ok` after the next call ends.
 - Missed windows: `scripts/admin-resolve-stale.ts` (dry run first, then `--apply`), logged in `docs/stale-log.md`.
+
+## SOL runway (measured 2026-12-06 from on-chain history)
+
+| Wallet | Pays for | Cost each | Balance | Lasts |
+|---|---|---|---|---|
+| keeper `6tvC…oT3b` | house calls (rent + fees); resolves cost ~0.000005 | 0.0307 SOL per house call | 2.47 SOL, stops house calls below 0.3 | `HOUSE_INTERVAL_MIN=240` → 6 calls/day → ~11.8 days (past 15 Dec). At 180 min it ran out around 14 Dec |
+| relayer `9x6m…UcWu` | rent for user-created calls | 0.0300 SOL per call | 2.79 SOL | ~93 user calls |
+| drip `7JZe…3E` | 0.01 SOL to each new wallet (after a human gesture) | 0.01 SOL | 1.83 SOL, floor 0.2 | ~163 new wallets; daily cap 1.5 SOL |
+
+The devnet airdrop is rate limited (refused on 6 Dec), so top-ups come from https://faucet.solana.com (GitHub sign-in) or from the dev wallet. Re-measure with a read-only script that sums each wallet's balance changes per transaction kind.
