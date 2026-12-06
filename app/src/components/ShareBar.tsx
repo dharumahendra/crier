@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FEEDS, type CallView } from "@crier/core";
 
 export const solflareBrowseUrl = (url: string, ref: string) =>
@@ -9,6 +9,14 @@ export function ShareBar({ call, url }: { call: CallView; url: string }) {
   const [copied, setCopied] = useState(false);
   const [phoenixOpen, setPhoenixOpen] = useState(false);
   const symbol = call.asset ? FEEDS[call.asset].phoenixSymbol : null;
+  const [phoenix, setPhoenix] = useState<{ openInterest: number; maxLeverage: number } | null>(null);
+  useEffect(() => {
+    if (!phoenixOpen || !symbol || phoenix) return;
+    fetch(`/api/phoenix?symbol=${symbol}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j && setPhoenix(j))
+      .catch(() => {});
+  }, [phoenixOpen, symbol, phoenix]);
   const text = `${call.headline}? Back it or fade it on Crier`;
 
   return (
@@ -57,6 +65,12 @@ export function ShareBar({ call, url }: { call: CallView; url: string }) {
       )}
       {phoenixOpen && symbol && (
         <div role="alert" className="mt-2 w-full rounded-2xl border border-brass bg-brass/15 p-4 text-ink" data-testid="phoenix-warning">
+          {phoenix && (
+            <p className="mb-2 font-semibold" data-testid="phoenix-stats">
+              {call.asset} perps on Phoenix: {phoenix.openInterest.toLocaleString("en-US", { maximumFractionDigits: 0 })}{" "}
+              {call.asset} open interest, up to {phoenix.maxLeverage}x leverage.
+            </p>
+          )}
           Phoenix is a real perpetuals exchange on Solana mainnet. Trades there use real money and are not part of this
           devnet demo.
           <div className="mt-3 flex gap-2">
