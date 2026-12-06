@@ -61,15 +61,13 @@ function Token({
         aria-expanded={open}
         aria-label={`Change ${name}`}
         onClick={onToggle}
-        className={`rounded-lg px-1 text-accent underline underline-offset-[0.14em] transition-colors hover:bg-accent/10 ${
-          error ? "decoration-fade decoration-dashed" : "decoration-accent"
-        } ${open ? "bg-accent/20" : ""} decoration-[0.06em]`}
+        className={`${tokenClass(error)} ${open ? "bg-accent/15" : ""}`}
       >
-        <span key={String(label)} className="flash inline-block rounded">
+        <span key={String(label)} className="flash">
           {label}
         </span>
-        <span aria-hidden className={`ml-1 inline-block align-middle text-[0.35em] transition-transform ${open ? "rotate-180" : ""}`}>
-          ▾
+        <span aria-hidden className={`ml-[0.1em] inline-block align-[0.55em] text-[0.28em] transition-transform ${open ? "rotate-180" : ""}`}>
+          ▼
         </span>
       </button>
       {open && children}
@@ -77,14 +75,30 @@ function Token({
   );
 }
 
-/** Sizes an inline input to its text, so the sentence reads without gaps. */
-function Fit({ value, children }: { value: string; children: React.ReactNode }) {
+/** Same underline for every editable word in the sentence. */
+const tokenClass = (error?: boolean) =>
+  `whitespace-nowrap rounded-t-md border-b-[0.07em] text-accent transition-colors hover:bg-accent/10 ${
+    error ? "border-dashed border-fade" : "border-accent"
+  }`;
+
+/**
+ * An input that reads as part of the sentence. The visible text is a normal span, so it
+ * sits on the same baseline as the words around it; the input on top is transparent and
+ * only supplies the caret and editing.
+ */
+function InlineInput(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value"> & { value: string; placeholder?: string }) {
+  const { value, placeholder = "0", className = "", ...rest } = props;
   return (
-    <span className="inline-grid align-baseline">
-      <span aria-hidden className="invisible col-start-1 row-start-1 pr-[0.05em] whitespace-pre">
-        {value || "0"}
+    <span className="relative inline-block">
+      <span aria-hidden className={`pr-[0.06em] whitespace-pre ${value ? "" : "opacity-40"}`}>
+        {value || placeholder}
       </span>
-      {children}
+      <input
+        {...rest}
+        value={value}
+        size={1}
+        className={`absolute inset-0 h-full w-full min-w-0 bg-transparent p-0 text-transparent caret-accent selection:bg-accent/30 focus:outline-none ${className}`}
+      />
     </span>
   );
 }
@@ -132,6 +146,11 @@ export function NewCallForm() {
   const prices = { SOL: useLivePrice("SOL").live, BTC: useLivePrice("BTC").live };
   const live = prices[asset];
   const toggle = (p: Pop) => setPop((cur) => (cur === p ? null : p));
+  // Custom starts one hour out, so the picker shows a value that is also the one in use.
+  const choosePreset = (p: ExpiryPreset) => {
+    if (p === "custom" && !custom) setCustom(toLocalInput(Math.floor(Date.now() / 1000) + 3600));
+    setPreset(p);
+  };
 
   // Suggest a target 2% away from spot when the asset changes.
   useEffect(() => setTarget(""), [asset]);
@@ -218,8 +237,8 @@ export function NewCallForm() {
           <Asterisk className="h-4 w-4 text-accent" /> Your call · tap any orange word to change it
         </p>
 
-        <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-          <p className="display text-[40px] leading-[1.12] sm:text-[56px] xl:text-[60px]">
+        <div className="mt-8">
+          <div className="display text-[38px] leading-[1.18] sm:text-[52px] xl:text-[64px]">
             I call{" "}
             <Token name="asset" label={asset} open={pop === "asset"} onToggle={() => toggle("asset")}>
               <Popover title="Pick an asset" onClose={() => setPop(null)}>
@@ -265,20 +284,16 @@ export function NewCallForm() {
               </Popover>
             </Token>{" "}
             <span className="relative inline-block">
-              <span className={`rounded-t-lg border-b-[0.06em] px-1 whitespace-nowrap text-accent ${targetErr ? "border-dashed border-fade" : "border-accent"}`}>
+              <span className={`${tokenClass(!!targetErr)} cursor-text`}>
                 $
-                <Fit value={target}>
-                  <input
-                    aria-label="Target price in USD"
-                    data-testid="target"
-                    inputMode="decimal"
-                    size={1}
-                    value={target}
-                    onFocus={() => setPop("target")}
-                    onChange={(e) => setTarget(e.target.value.replace(/[^0-9.]/g, ""))}
-                    className="col-start-1 row-start-1 w-0 min-w-full bg-transparent text-accent focus:outline-none"
-                  />
-                </Fit>
+                <InlineInput
+                  aria-label="Target price in USD"
+                  data-testid="target"
+                  inputMode="decimal"
+                  value={target}
+                  onFocus={() => setPop("target")}
+                  onChange={(e) => setTarget(e.target.value.replace(/[^0-9.]/g, ""))}
+                />
               </span>
               {pop === "target" && (
                 <Popover title="Type a price" onClose={() => setPop(null)}>
@@ -315,7 +330,7 @@ export function NewCallForm() {
                     key={p.id}
                     type="button"
                     onClick={() => {
-                      setPreset(p.id);
+                      choosePreset(p.id);
                       if (p.id !== "custom") setPop(null);
                     }}
                     className={`press mb-1.5 block w-full rounded-xl border px-3 py-2 text-left ${preset === p.id ? "border-ink bg-paper-deep" : "border-ink/15 hover:border-ink/50"}`}
@@ -328,19 +343,15 @@ export function NewCallForm() {
             </Token>{" "}
             and back it with{" "}
             <span className="relative inline-block">
-              <span className={`rounded-t-lg border-b-[0.06em] px-1 whitespace-nowrap text-accent ${errorFor("liquidityUsdc") || notEnough ? "border-dashed border-fade" : "border-accent"}`}>
-                <Fit value={liquidity}>
-                  <input
-                    aria-label="Starting liquidity in mUSDC"
-                    data-testid="liquidity"
-                    inputMode="decimal"
-                    size={1}
-                    value={liquidity}
-                    onFocus={() => setPop("liquidity")}
-                    onChange={(e) => setLiquidity(e.target.value.replace(/[^0-9.]/g, ""))}
-                    className="col-start-1 row-start-1 w-0 min-w-full bg-transparent text-accent focus:outline-none"
-                  />
-                </Fit>{" "}
+              <span className={`${tokenClass(!!errorFor("liquidityUsdc") || notEnough)} cursor-text`}>
+                <InlineInput
+                  aria-label="Starting liquidity in mUSDC"
+                  data-testid="liquidity"
+                  inputMode="decimal"
+                  value={liquidity}
+                  onFocus={() => setPop("liquidity")}
+                  onChange={(e) => setLiquidity(e.target.value.replace(/[^0-9.]/g, ""))}
+                />{" "}
                 mUSDC
               </span>
               {pop === "liquidity" && (
@@ -373,39 +384,31 @@ export function NewCallForm() {
               )}
               <span className="text-paper">.</span>
             </span>
-          </p>
+          </div>
+        </div>
 
-          <div className="self-start rounded-3xl bg-char p-5">
+        <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-white/10 sm:grid-cols-3">
+          <div className="bg-char p-5">
             <p className="flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">
-              <span className="live-dot" aria-hidden /> Live · Pyth {asset}/USD
+              <span className="live-dot" aria-hidden /> Pyth {asset}/USD now
             </p>
-            <div className="mt-5 flex gap-4">
-              <div className="relative w-1.5 rounded-full bg-white/10" aria-hidden>
-                <span className={`absolute left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-accent ${direction === "above" ? "top-0" : "bottom-0"}`} />
-                <span className={`absolute left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-paper ${direction === "above" ? "bottom-0" : "top-0"}`} />
-              </div>
-              <div className={`flex flex-1 gap-8 ${direction === "above" ? "flex-col" : "flex-col-reverse"}`}>
-                <div>
-                  <p className="num text-[22px] font-bold text-accent">{targetNum > 0 ? usd(targetNum) : "—"}</p>
-                  <p className="font-mono text-[11px] text-paper/50">TARGET</p>
-                </div>
-                <div>
-                  <p className="num text-[22px] font-bold" data-testid="spot">
-                    {live ? usd(live.price) : "Reading the Pyth price…"}
-                  </p>
-                  <p className="font-mono text-[11px] text-paper/50">SPOT NOW</p>
-                </div>
-              </div>
-            </div>
+            <p className="num mt-3 text-[26px] font-bold" data-testid="spot">
+              {live ? usd(live.price) : "Reading the Pyth price…"}
+            </p>
+          </div>
+          <div className="bg-char p-5">
+            <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Target · {direction}</p>
+            <p className="num mt-3 text-[26px] font-bold text-accent">{targetNum > 0 ? usd(targetNum) : "—"}</p>
             {toGo !== null && (
-              <p className="num mt-5 text-[15px]">
+              <p className="num mt-1 text-[13px] text-paper/60">
                 {toGo >= 0 ? "+" : ""}
-                {toGo.toFixed(1)}% to go
+                {toGo.toFixed(1)}% from spot
               </p>
             )}
-            <p className="mt-4 border-t border-white/10 pt-4 font-mono text-[11px] tracking-[0.1em] text-paper/60 uppercase">Opening odds</p>
-            <p className="display mt-1 text-[34px]">{odds !== null ? `${pct(odds)} YES` : "—"}</p>
-            <p className="font-mono text-[11px] text-paper/50">fair price</p>
+          </div>
+          <div className="col-span-2 bg-char p-5 sm:col-span-1">
+            <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Opening odds · fair price</p>
+            <p className="display mt-2 text-[34px]">{odds !== null ? `${pct(odds)} YES` : "—"}</p>
           </div>
         </div>
 
@@ -444,7 +447,7 @@ export function NewCallForm() {
                 type="button"
                 role="radio"
                 aria-checked={preset === p.id}
-                onClick={() => setPreset(p.id)}
+                onClick={() => choosePreset(p.id)}
                 className={`press rounded-full px-4 py-2 text-[14px] font-medium ${
                   preset === p.id ? "bg-accent text-ink" : "border border-white/20 text-paper hover:border-white/50"
                 }`}
@@ -458,7 +461,7 @@ export function NewCallForm() {
               type="datetime-local"
               aria-label="Custom expiry"
               data-testid="custom-expiry"
-              value={custom || toLocalInput(now + 3600)}
+              value={custom}
               onChange={(e) => setCustom(e.target.value)}
               className="num mt-3 rounded-xl border border-white/20 bg-transparent px-4 py-2 text-paper [color-scheme:dark]"
             />
