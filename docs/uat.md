@@ -30,6 +30,9 @@ Live app: https://crier-sol.vercel.app
 | F-05 | 6 Dec 10:10 | E2E settle run | After collecting liquidity, the "Collect" button stayed visible, because the pm-AMM LP position account is not closed. | Low | `4764f89`: `lpHasPending` checks what is still owed (real devnet fixtures) | E2E asserts the button disappears |
 | F-06 | 6 Dec 10:35 | Smoke test of the Vercel deploy | Vercel had no env vars: relayer 503, no SOL drip (new users could not trade), share cards pointed to localhost. | Critical | Env set and redeployed; E2E run against production | 13/13 E2E passed on `crier-sol.vercel.app` |
 | F-08 | 6 Dec 12:20 | Review against UAT-04 | Sell always sold the whole position, so `sell half` was impossible. | Medium | `43f0dc5`: 25% / 50% / All picker, re-quoted by simulation | E2E sells half, checks the rest, sells the rest |
+| F-09 | 6 Dec 14:10 | E2E regression | After a sell the position kept the old number; the browser read the public devnet RPC directly, which answered 429 or served old balances, and the position was read once. Many Indonesian mobile users share one IP, so a group opening a link at once would hit this. | High | `ce25550`: re-read until it changes, poll every 20 s. `5437801`: browser RPC through `/api/rpc` (keyed RPC, allowlisted methods, keyless fallbacks), confirmations by HTTP polling | E2E asserts no direct public-RPC request from the browser; 19/19 on production |
+| F-10 | 6 Dec 14:20 | Code review | The new-call form showed garbled text ("â€¦") in its progress messages. | Low | `5437801` | Visual |
+| F-11 | 6 Dec 13:40 | Wallet menu screenshot | "Use your own wallet" opened the menu at the top of the page, off screen on a phone. | Medium | `8f62fe6`: scrolls the menu into view | E2E `toBeInViewport` |
 | F-07 | 6 Dec 10:05 | Keeper logs | Two keepers ran with the same key (local and Railway), so house calls could double. | Low | Local keeper stopped; Railway is the only keeper | Railway logs |
 
 ## Measurements
