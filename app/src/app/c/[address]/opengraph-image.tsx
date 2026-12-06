@@ -4,6 +4,7 @@ import { fetchCallView, formatUsd } from "@crier/core";
 import { getSnapshot, withRpc } from "@/lib/server/chain";
 import { HOUSE_CALLER, SITE_URL } from "@/lib/env";
 import { etDeadline } from "@/components/format";
+import { CRIER_MARK_PATH } from "@/components/ui";
 
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
@@ -51,12 +52,10 @@ const endsIn = (endTs: number) => {
   return `ENDS IN ${d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`}`;
 };
 
-function Megaphone({ color }: { color: string }) {
+function Mark({ color }: { color: string }) {
   return (
-    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3.5 10.2v3.6c0 .6.4 1 1 1h2.2L16 19.5V4.5L6.7 9.2H4.5c-.6 0-1 .4-1 1Z" />
-      <path d="M7 14.8l1.4 4.3a1.6 1.6 0 0 0 3-.9L10.6 16" />
-      <path d="M19.5 9.5a3.4 3.4 0 0 1 0 5" />
+    <svg width="44" height="44" viewBox="0 0 192 192">
+      <path d={CRIER_MARK_PATH} fill={color} />
     </svg>
   );
 }
@@ -94,7 +93,7 @@ export default async function Image({ params }: { params: Promise<{ address: str
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: INK, color: PAPER, padding: "64px 64px 56px", fontFamily: M }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <Megaphone color={resolved ? FADE : ACCENT} />
+            <Mark color={resolved ? FADE : ACCENT} />
             <span style={{ fontFamily: D, fontSize: 44, letterSpacing: -2 }}>crier</span>
           </div>
           {pill && (

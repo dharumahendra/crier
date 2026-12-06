@@ -11,10 +11,22 @@ export function Megaphone(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+export const CRIER_MARK_PATH =
+  "M177.408 45.12l-27.514-6.509-8.236-27.053-27.149 7.93-20.525-19.469-19.68 20.314-27.456-6.797-7.085 27.379-27.225 7.661 7.353 27.322-19.891 20.102 19.891 20.102-7.353 27.322 27.225 7.661 7.085 27.379 27.456-6.797 19.68 20.314 20.525-19.469 27.149 7.93 8.236-27.053 27.514-6.509-45.581-28.493-5.606 7.123-7.008 5.78-8.083 4.147-8.756 2.323-9.081 .384-8.928-1.536-8.41-3.437-7.488-5.126-6.201-6.624-4.647-7.795-2.88-8.602-.979-9.024 .979-9.024 2.88-8.602 4.647-7.795 6.201-6.624 7.488-5.126 8.41-3.437 8.928-1.536 9.081 .384 8.756 2.323 8.083 4.147 7.008 5.78 5.606 7.123z";
+
+/** Crier mark: a starburst shaped into a C. */
+export function CrierMark(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 192 192" fill="currentColor" aria-hidden {...props}>
+      <path d={CRIER_MARK_PATH} />
+    </svg>
+  );
+}
+
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 ${className}`}>
-      <Megaphone className="h-7 w-7 text-accent" />
+    <span className={`inline-flex items-center gap-2 ${className}`}>
+      <CrierMark className="h-7 w-7 text-accent" />
       <span className="display text-[28px] font-extrabold tracking-[-0.06em]">crier</span>
     </span>
   );
