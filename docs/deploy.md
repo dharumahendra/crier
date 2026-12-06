@@ -28,9 +28,15 @@ The value of each `*_SECRET_KEY` is the JSON byte array from the keypair file: `
 2. Environment variables: `keeper/.env.example`. `PORT` is set by Railway and enables `GET /` health (`watching`, `resolved`, `lastScan`).
 3. One instance is enough. A second instance is safe: a lost resolve race fails in preflight and costs nothing (TC-K03).
 
-## Both services on Railway (current setup)
+## Current setup (2026-12-06)
 
-Project `crier-project`, services `@crier/app` and `@crier/keeper`, both from the GitHub repo, root directory = repo root.
+- **App on Vercel:** https://crier-sol.vercel.app (project `app`, root directory `app`). Production env: `NEXT_PUBLIC_SITE_URL`, `RPC_URL` (Helius devnet), `RPC_FALLBACK_URLS`, `RELAYER_SECRET_KEY`, `DRIP_SECRET_KEY`. Limits use per-instance memory (no Upstash yet); the relayer and drip balance floors cap the worst case.
+- **Keeper on Railway:** service `@crier/keeper` with `HOUSE_CALLS=1`. It costs about $0.05/day (~160 MB RAM).
+- The Railway `@crier/app` service has no active deployment (`railway down`) to save credit. Its GitHub auto-deploy should be disconnected so a push to `app/**` does not bring it back.
+
+## Railway reference
+
+Project `crier-project`, services `@crier/app` (inactive) and `@crier/keeper`, both from the GitHub repo, root directory = repo root.
 
 - `railpack.json` forces the Node provider (the root `Cargo.toml` otherwise makes Railpack pick Rust, and `pnpm` is missing).
 - Auto-deploy: both services track `main` on GitHub. Watch paths live in the service settings (config-as-code `railway.json` is deprecated): app `/app/**`, keeper `/keeper/**`, both also `/packages/core/**`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/railpack.json`. Set them with `railway api` (`serviceInstanceUpdate` with `input.watchPatterns`); pass variables via `--variables @file.json`, because Windows PowerShell 5.1 strips the inner quotes of `--var` JSON.

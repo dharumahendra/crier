@@ -4,6 +4,8 @@
 
 Someone posts "SOL above $60 by 4pm Friday". On Crier that call is a [pm-AMM](https://github.com/sparkfun-labs/pm-amm) market of its own. Followers **Back** it (buy YES) or **Fade** it (buy NO). When time runs out, anyone can settle it from the Pyth price account on Solana. The caller earns 1% of everything traded on their call, and the result goes on a public, on-chain record.
 
+**Live (devnet): https://crier-sol.vercel.app**
+
 > Solana **devnet** only. Test tokens (mUSDC), no real money. Built for the Solana Foundation *Perps and Prediction Markets* hackathon.
 
 ## Why
