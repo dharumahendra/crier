@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+// TC-N05: devnet banner and disclaimer on every page.
+for (const path of ["/", "/new", "/stats"]) {
+  test(`TC-N05 banner + disclaimer on ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByTestId("devnet-banner")).toContainText("devnet");
+    await expect(page.getByTestId("disclaimer")).toContainText("not financial advice");
+  });
+}
+
+// TC-W01: a fresh browser gets a funded burner, balances shown.
+test("TC-W01 burner is created and funded", async ({ page }) => {
+  page.on("console", (m) => {
+    if (m.type() === "error" || m.type() === "warning") console.log(`[browser ${m.type()}] ${m.text().slice(0, 200)}`);
+  });
+  await page.goto("/");
+  const chip = page.getByTestId("wallet-chip");
+  await expect(chip).toContainText("mUSDC", { timeout: 90_000 });
+  const key = await page.evaluate(() => localStorage.getItem("crier-burner"));
+  expect(key).toBeTruthy();
+  await chip.click();
+  await expect(page.getByTestId("wallet-address")).toBeVisible();
+  const usdc = Number((await page.getByTestId("wallet-usdc").innerText()).replace(/[^0-9.]/g, ""));
+  expect(usdc).toBeGreaterThan(0);
+});
+
+test("feed lists calls from devnet", async ({ page }, info) => {
+  await page.goto("/");
+  await expect(page.getByTestId("call-row").first()).toBeVisible();
+  await page.screenshot({ path: `../target/e2e-home-${info.project.name}.png`, fullPage: true });
+});

@@ -6,5 +6,7 @@ export * from "./accounts";
 export * from "./validate";
 export * from "./quote";
 export * from "./builders";
+export * from "./views";
+export * from "./indexer";
 export { default as crierIdl } from "./idl/crier.json";
 export type { Crier } from "./idl/crier";

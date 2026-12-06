@@ -1,0 +1,186 @@
+"use client";
+/**
+ * One wallet API for the app: a devnet burner by default (no extension, no
+ * popups), or a Wallet Standard wallet (Solflare, Phantom, Backpack) once the
+ * user connects one. Trades go through `send`, call creation through `relay`.
+ */
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-adapter-react";
+import {
+  Connection,
+  Keypair,
+  PublicKey,
+  Transaction,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import { RPC_URL } from "@/lib/env";
+import {
+  type Balances,
+  LOW,
+  exportBurner,
+  fundWallet,
+  waitForBalances,
+  getBalances,
+  importBurner,
+  loadOrCreateBurner,
+  resetBurner,
+} from "./burner";
+
+export type WalletKind = "burner" | "connected";
+export type WalletStatus = "loading" | "funding" | "ready" | "error";
+
+export interface ActiveWallet {
+  kind: WalletKind;
+  publicKey: PublicKey | null;
+  status: WalletStatus;
+  error: string | null;
+  balances: Balances | null;
+  connection: Connection;
+  refresh(): Promise<void>;
+  /** Sign with the active wallet, pay the fee, send and confirm. */
+  send(ixs: TransactionInstruction[]): Promise<string>;
+  /** Partially sign a tx whose fee payer is the relayer; returns base64. */
+  signForRelay(ixs: TransactionInstruction[], relayer: PublicKey): Promise<string>;
+  topUp(): Promise<void>;
+  burner: {
+    exportKey(): string | null;
+    importKey(secret: string): void;
+    reset(): void;
+  };
+}
+
+const Ctx = createContext<ActiveWallet | null>(null);
+
+export function useActiveWallet(): ActiveWallet {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useActiveWallet outside WalletRoot");
+  return v;
+}
+
+function Inner({ children }: { children: ReactNode }) {
+  const connection = useMemo(() => new Connection(RPC_URL, "confirmed"), []);
+  const adapter = useWallet();
+  const [burner, setBurner] = useState<Keypair | null>(null);
+  const [balances, setBalances] = useState<Balances | null>(null);
+  const [status, setStatus] = useState<WalletStatus>("loading");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => setBurner(loadOrCreateBurner()), []);
+
+  const connected = adapter.connected && adapter.publicKey ? adapter.publicKey : null;
+  const kind: WalletKind = connected ? "connected" : "burner";
+  const publicKey = connected ?? burner?.publicKey ?? null;
+
+  const refresh = useCallback(async () => {
+    if (publicKey) setBalances(await getBalances(connection, publicKey));
+  }, [connection, publicKey]);
+
+  const topUp = useCallback(
+    async (current: Balances | null) => {
+      if (!publicKey) return;
+      setStatus("funding");
+      const r = await fundWallet(publicKey, current);
+      const b = r.sent.length ? await waitForBalances(connection, publicKey, current) : current;
+      setBalances(b);
+      const unusable = !b || b.sol === 0 || b.usdc === 0;
+      setError(r.problems.length ? r.problems.join(" ") : null);
+      setStatus(unusable && r.problems.length ? "error" : "ready");
+    },
+    [connection, publicKey],
+  );
+
+  // Burners fund themselves on first load; connected wallets keep their funds.
+  useEffect(() => {
+    if (!publicKey) return;
+    let cancelled = false;
+    (async () => {
+      setStatus("loading");
+      let b: Balances | null = null;
+      for (let i = 0; i < 3 && !b; i++) {
+        b = await getBalances(connection, publicKey).catch(() => null);
+        if (!b) await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+      }
+      if (cancelled) return;
+      setBalances(b);
+      if (!b) {
+        setError("Could not reach Solana devnet. Reload the page in a moment.");
+        setStatus("error");
+      } else if (kind === "burner" && (b.sol < LOW.sol || b.usdc < LOW.usdc)) {
+        await topUp(b);
+      } else {
+        setStatus("ready");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [connection, publicKey, kind, topUp]);
+
+  const sign = useCallback(
+    async (tx: Transaction): Promise<Transaction> => {
+      if (kind === "connected") {
+        if (!adapter.signTransaction) throw new Error("This wallet cannot sign transactions.");
+        return adapter.signTransaction(tx);
+      }
+      if (!burner) throw new Error("Wallet is still loading.");
+      tx.partialSign(burner);
+      return tx;
+    },
+    [kind, adapter, burner],
+  );
+
+  const send = useCallback(
+    async (ixs: TransactionInstruction[]) => {
+      if (!publicKey) throw new Error("Wallet is still loading.");
+      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+      const tx = new Transaction({ feePayer: publicKey, blockhash, lastValidBlockHeight }).add(...ixs);
+      const signed = await sign(tx);
+      const sig = await connection.sendRawTransaction(signed.serialize(), { maxRetries: 3 });
+      const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+      if (res.value.err) throw Object.assign(new Error("Transaction failed on-chain."), { signature: sig, txError: res.value.err });
+      return sig;
+    },
+    [connection, publicKey, sign],
+  );
+
+  const signForRelay = useCallback(
+    async (ixs: TransactionInstruction[], relayer: PublicKey) => {
+      if (!publicKey) throw new Error("Wallet is still loading.");
+      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+      const tx = new Transaction({ feePayer: relayer, blockhash, lastValidBlockHeight }).add(...ixs);
+      const signed = await sign(tx);
+      return signed.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
+    },
+    [connection, publicKey, sign],
+  );
+
+  const value: ActiveWallet = {
+    kind,
+    publicKey,
+    status,
+    error,
+    balances,
+    connection,
+    refresh,
+    send,
+    signForRelay,
+    topUp: () => topUp(balances),
+    burner: {
+      exportKey: exportBurner,
+      importKey: (s) => setBurner(importBurner(s)),
+      reset: () => setBurner(resetBurner()),
+    },
+  };
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function WalletRoot({ children }: { children: ReactNode }) {
+  // Empty adapter list: Wallet Standard wallets (Solflare, Phantom, Backpack) are auto-detected.
+  return (
+    <ConnectionProvider endpoint={RPC_URL}>
+      <WalletProvider wallets={[]} autoConnect>
+        <Inner>{children}</Inner>
+      </WalletProvider>
+    </ConnectionProvider>
+  );
+}
