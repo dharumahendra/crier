@@ -50,6 +50,20 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </header>
           <main className="mx-auto max-w-3xl px-4 pb-16">{children}</main>
         </WalletRoot>
+        <nav className="mx-auto flex max-w-3xl gap-5 px-4 pb-4 text-sm text-ink-soft" aria-label="More">
+          <Link href="/" className="hover:text-ink">
+            Calls
+          </Link>
+          <Link href="/callers" className="hover:text-ink">
+            Callers
+          </Link>
+          <Link href="/stats" className="hover:text-ink">
+            Traction
+          </Link>
+          <a href="https://github.com/sparkfun-labs/pm-amm" className="hover:text-ink" target="_blank" rel="noreferrer">
+            pm-AMM
+          </a>
+        </nav>
         <footer className="mx-auto max-w-3xl px-4 pb-10 text-xs leading-relaxed text-muted" data-testid="disclaimer">
           Crier runs on Solana devnet with test tokens (mUSDC) that have no value. It is a hackathon prototype, not
           financial advice, and not available for real-money trading. Binary bets on prices are regulated or illegal in
