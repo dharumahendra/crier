@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { useActiveWallet } from "./WalletContext";
@@ -65,6 +66,15 @@ export function WalletChip() {
             </p>
           )}
           {w.error && <p className="mt-2 text-fade-deep">{w.error}</p>}
+          {w.publicKey && (
+            <Link
+              href={`/u/${w.publicKey.toBase58()}`}
+              onClick={() => setOpen(false)}
+              className="mt-3 block rounded-lg bg-paper px-3 py-2 font-medium hover:bg-paper-deep"
+            >
+              Your calls and fees
+            </Link>
+          )}
 
           {w.kind === "burner" ? (
             <>
