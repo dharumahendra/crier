@@ -66,7 +66,7 @@ Program dibangun di WSL karena `cargo build-sbf` tidak berjalan baik di Windows 
 - [x] Di WSL: pasang Rust (rustup), Solana CLI **3.0.14** (installer resmi Anza `https://release.anza.xyz`), Anchor **1.0.1** via `avm`.
 - [x] Verifikasi: `solana --version`, `anchor --version`, `cargo build-sbf --version`.
 - [x] Jika platform-tools gagal karena versi glibc di Ubuntu 20.04, pasang distro WSL Ubuntu 24.04 dan ulangi. Catat hasilnya di `docs/setup.md`. (20.04 gagal: GLIBC_2.34 → pakai Ubuntu 24.04.)
-- [ ] Buat keypair dev (`~/.config/solana/crier-dev.json`), isi devnet SOL lewat faucet pm-AMM / faucet.solana.com. **Jangan** commit keypair. (Keypair `EDdHdMPdEExj7rV5QLs3LkN6AjjkVtkgaBMewgGUWDZd` + 1.000 mUSDC sudah ada; SOL devnet belum, airdrop kena rate limit.)
+- [x] Buat keypair dev (`~/.config/solana/crier-dev.json`), isi devnet SOL lewat faucet pm-AMM / faucet.solana.com. **Jangan** commit keypair. (Keypair `EDdHdMPdEExj7rV5QLs3LkN6AjjkVtkgaBMewgGUWDZd` + 1.000 mUSDC sudah ada; SOL devnet belum, airdrop kena rate limit.)
 
 ### T0.3 Fixture dari devnet
 - [x] `solana program dump -u devnet GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y tests/fixtures/pm_amm.so`
@@ -185,67 +185,67 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
 
 **Keputusan operasional:**
 - [x] **Kunci terpisah** (`scripts/wsl-keys.sh`, di `~/.config/solana/`, tidak pernah di repo): `crier-relayer` `9x6mop9vqjYzDWTEQhXwBaL7P7K2vDERw5YK2YDVUcWu` (3 SOL, **tanpa token account**, hanya fee payer/rent `create_call`), `crier-keeper` `6tvCZY9cmf8LcthyNegoi3LfTKF9TDL2Sn5TaMxaoT3b` (1,5 SOL, resolve + house call). Wallet dev tetap admin + upgrade authority dan tidak pernah dipasang di server.
-- **Anggaran SOL:** 1 call = 0,030–0,045 SOL rent yang tidak kembali. Relayer punya batas global harian (`RELAYER_DAILY_CALLS`, default 40) dan berhenti bila saldo < 0,5 SOL. House call maks 2 per 4 jam.
+- **Anggaran SOL:** 1 call = 0,030–0,045 SOL rent yang tidak kembali. Relayer punya batas global harian (`RELAYER_DAILY_CALLS`, default 60 sejak 7 Des; awalnya 40) dan berhenti bila saldo < 0,15 SOL (awalnya 0,5). House call maks 2 per 4 jam.
 - **Indexer disederhanakan:** tanpa Supabase/Helius webhook. Data dibaca langsung dari chain (`getProgramAccounts` program crier, `getSignaturesForAddress` per market) dengan cache di server. Upstash Redis untuk rate limit relayer + teks alasan (thesis); fallback memori lokal saat dev.
 
 ## Fase 3 · Aplikasi web (Min 6 – Sen 7 Des) — GATE: E2E caller → follower → resolve → claim di devnet
 
 ### T3.1 Scaffold
-- [ ] `app/` Next.js 15 + TS + Tailwind. Banner devnet + disclaimer di layout (TC-N05).
-- [ ] Ambil burner kit pm-AMM (`burner.ts`, `useBurnerWallet.ts`), Wallet Standard adapter (Solflare, Phantom, Backpack). Pastikan satu salinan `@solana/web3.js` (`pnpm why @solana/web3.js`).
-- [ ] TC-W01, W02. Commit.
+- [x] `app/` Next.js 15 + TS + Tailwind. Banner devnet + disclaimer di layout (TC-N05).
+- [x] Ambil burner kit pm-AMM (`burner.ts`, `useBurnerWallet.ts`), Wallet Standard adapter (Solflare, Phantom, Backpack). Pastikan satu salinan `@solana/web3.js` (`pnpm why @solana/web3.js`).
+- [x] TC-W01, W02. Commit.
 
 ### T3.2 Feed & halaman call
-- [ ] `/` feed: aktif / segera berakhir / selesai, filter SOL/BTC (TC-W03). Data: Supabase jika ada, fallback `getProgramAccounts` program crier.
-- [ ] `/c/[callPda]`: harga live (subscribe akun feed sponsor via WebSocket RPC), Lightweight Charts, target, odds dari reserves (`priceFromReserves`), waktu tersisa, harga saat dibuat, posisi wallet caller (TC-W04).
-- [ ] Commit.
+- [x] `/` feed: aktif / segera berakhir / selesai, filter SOL/BTC (TC-W03). Data: Supabase jika ada, fallback `getProgramAccounts` program crier.
+- [x] `/c/[callPda]`: harga live (subscribe akun feed sponsor via WebSocket RPC), Lightweight Charts, target, odds dari reserves (`priceFromReserves`), waktu tersisa, harga saat dibuat, posisi wallet caller (TC-W04).
+- [x] Commit.
 
 ### T3.3 Back / Fade / jual / claim / resolve
-- [ ] Preset $1/$5/$20 + input bebas, kuotasi + slippage, auto-requote sekali saat error 6007 (TC-W05, W06, W07).
-- [ ] Jual (YES/NO → mUSDC): `quoteSell` meniru accrue + fee 2% dari output curve; verifikasi dengan `simulateTransaction` seperti `quoteBuy` sebelum dipakai UI.
-- [ ] Tombol Resolve setelah `end_ts` (TC-W10), Claim + tarik sisa LP (TC-W11).
-- [ ] Commit.
+- [x] Preset $1/$5/$20 + input bebas, kuotasi + slippage, auto-requote sekali saat error 6007 (TC-W05, W06, W07).
+- [x] Jual (YES/NO → mUSDC): `quoteSell` meniru accrue + fee 2% dari output curve; verifikasi dengan `simulateTransaction` seperti `quoteBuy` sebelum dipakai UI.
+- [x] Tombol Resolve setelah `end_ts` (TC-W10), Claim + tarik sisa LP (TC-W11).
+- [x] Commit.
 
 ### T3.4 Relayer + form buat call
-- [ ] `POST /api/relay`: terima tx base64 yang sudah ditandatangani caller → validasi allowlist (spec §4.6) → wajib signer caller → fee payer = relayer → simulasi → co-sign → kirim. Rate limit 5/jam/wallet, 20/jam/IP (Upstash atau tabel Supabase).
-- [ ] Aturan validator tambahan (selain §4.6): relayer **hanya** boleh muncul sebagai fee payer, `payer` di `create_call`, dan payer ATA; ATA hanya untuk Caller authority PDA milik caller di `create_call` dengan mint mUSDC; signer `deposit_liquidity` = caller; tidak ada instruksi System/Token lain; batas global harian + saldo minimum relayer.
-- [ ] Unit test validator: TC-R01–R05 + kasus di atas (Vitest).
-- [ ] `/new`: form aset, Above/Below, target, kedaluwarsa (preset 1 jam / 4 jam / besok 16:00 ET / custom ≥ 15 menit), likuiditas awal (min 50 mUSDC), alasan opsional; preview odds dari `fairPrice` (TC-W08, W09).
-- [ ] Commit.
+- [x] `POST /api/relay`: terima tx base64 yang sudah ditandatangani caller → validasi allowlist (spec §4.6) → wajib signer caller → fee payer = relayer → simulasi → co-sign → kirim. Rate limit 5/jam/wallet, 20/jam/IP (Upstash atau tabel Supabase).
+- [x] Aturan validator tambahan (selain §4.6): relayer **hanya** boleh muncul sebagai fee payer, `payer` di `create_call`, dan payer ATA; ATA hanya untuk Caller authority PDA milik caller di `create_call` dengan mint mUSDC; signer `deposit_liquidity` = caller; tidak ada instruksi System/Token lain; batas global harian + saldo minimum relayer.
+- [x] Unit test validator: TC-R01–R05 + kasus di atas (Vitest).
+- [x] `/new`: form aset, Above/Below, target, kedaluwarsa (preset 1 jam / 4 jam / besok 16:00 ET / custom ≥ 15 menit), likuiditas awal (min 50 mUSDC), alasan opsional; preview odds dari `fairPrice` (TC-W08, W09).
+- [x] Commit.
 
 ### T3.5 Profil caller
-- [ ] `/u/[caller]`: rekor dari `CallerProfile`, daftar call, fee terkumpul (saldo ATA PDA), tombol tarik (TC-W12). Commit.
+- [x] `/u/[caller]`: rekor dari `CallerProfile`, daftar call, fee terkumpul (saldo ATA PDA), tombol tarik (TC-W12). Commit.
 
 ### T3.6 Share card & Solflare
-- [ ] `/api/og/[callPda]` dengan `@vercel/og`: aset, arah, target, odds, waktu tersisa, nama caller. Meta tag OG/Twitter di halaman call (TC-A05).
-- [ ] Tombol "Buka di Solflare": `https://solflare.com/ul/v1/browse/<encodeURIComponent(url)>?ref=<encodeURIComponent(origin)>` (TC-W14). Commit.
-- [ ] Tombol "Follow di Phoenix" (link `https://www.phoenix.trade/<SYMBOL>`) dinaikkan ke MVP; mark price Phoenix tetap P1.
+- [x] `/api/og/[callPda]` dengan `@vercel/og`: aset, arah, target, odds, waktu tersisa, nama caller. Meta tag OG/Twitter di halaman call (TC-A05).
+- [x] Tombol "Buka di Solflare": `https://solflare.com/ul/v1/browse/<encodeURIComponent(url)>?ref=<encodeURIComponent(origin)>` (TC-W14). Commit.
+- [x] Tombol "Follow di Phoenix" (link `https://www.phoenix.trade/<SYMBOL>`) dinaikkan ke MVP; mark price Phoenix tetap P1.
 
 ### T3.7 Halaman traksi
-- [ ] `/stats`: wallet unik (burner vs connected terpisah), trade, volume, fee; tautan metodologi (TC-W13). Data dari chain (lihat revisi). Commit.
+- [x] `/stats`: wallet unik (burner vs connected terpisah), trade, volume, fee; tautan metodologi (TC-W13). Data dari chain (lihat revisi). Commit.
 
 ### T3.8 Fallback faucet
-- [ ] `POST /api/drip`: bila faucet pm-AMM gagal/429, kirim 100 mUSDC + 0,01 SOL dari wallet drip terpisah (bukan relayer), 1×/24 jam per wallet + per IP, batas harian global. Commit.
+- [x] `POST /api/drip`: bila faucet pm-AMM gagal/429, kirim 100 mUSDC + 0,01 SOL dari wallet drip terpisah (bukan relayer), 1×/24 jam per wallet + per IP, batas harian global. Commit.
 
-- [ ] **Gate:** Playwright E2E devnet lulus 1×.
+- [x] **Gate:** Playwright E2E devnet lulus 1×.
 
 ---
 
 ## Fase 4 · Keeper & indexer (T4.1 Min 6 Des; sisanya Sel 8 Des)
 
 ### T4.1 Keeper resolve
-- [ ] `keeper/src/resolve.ts`: muat call Open dengan `end_ts` lewat; subscribe akun feed SOL/BTC + polling 2 s; saat `publish_time ∈ [end_ts, end_ts + delay]` kirim `resolve_call`. Idempoten (abaikan `AlreadyResolved`), retry backoff, rotasi RPC Helius ↔ OrbitFlare, alert Telegram jika window terlewat (TC-K01–K03).
-- [ ] Deploy ke Railway/Fly. Commit.
+- [x] `keeper/src/resolve.ts`: muat call Open dengan `end_ts` lewat; subscribe akun feed SOL/BTC + polling 2 s; saat `publish_time ∈ [end_ts, end_ts + delay]` kirim `resolve_call`. Idempoten (abaikan `AlreadyResolved`), retry backoff, rotasi RPC Helius ↔ OrbitFlare, alert Telegram jika window terlewat (TC-K01–K03).
+- [x] Deploy ke Railway/Fly. Commit.
 
 ### T4.2 House call (flag `HOUSE_CALLS=1`)
-- [ ] Jadwal (revisi anggaran): maks 2 call per 4 jam, bergantian SOL/BTC, target ±1–2% dari spot, kedaluwarsa 4 jam, likuiditas 50 mUSDC dari keeper, label "House" (TC-K04). Commit.
+- [x] Jadwal (revisi anggaran): maks 2 call per 4 jam, bergantian SOL/BTC, target ±1–2% dari spot, kedaluwarsa 4 jam, likuiditas 50 mUSDC dari keeper, label "House" (TC-K04). Commit.
 
 ### T4.3 Indexer (disederhanakan, lihat revisi)
-- [ ] `packages/core/src/indexer.ts`: daftar call (`getProgramAccounts` + memcmp discriminator), riwayat trade per market (`getSignaturesForAddress` + parse swap pm-AMM), klasifikasi wallet burner/connected (penanda dari app saat trade pertama, disimpan di Upstash).
-- [ ] Cache server 15 s di route API app. Test parser dengan tx devnet asli (TC-I01–I03). Commit.
+- [x] `packages/core/src/indexer.ts`: daftar call (`getProgramAccounts` + memcmp discriminator), riwayat trade per market (`getSignaturesForAddress` + parse swap pm-AMM), klasifikasi wallet burner/connected (penanda dari app saat trade pertama, disimpan di Upstash).
+- [x] Cache server 15 s di route API app. Test parser dengan tx devnet asli (TC-I01–I03). Commit.
 
 ### T4.4 Runbook Stale
-- [ ] `scripts/admin-resolve-stale.ts`: daftar call Open yang melewati window, `mark_stale` lalu `admin_resolve_stale` dengan harga Pyth dari tx/arsip yang tercatat; alasan ditulis di `docs/stale-log.md`. Commit.
+- [x] `scripts/admin-resolve-stale.ts`: daftar call Open yang melewati window, `mark_stale` lalu `admin_resolve_stale` dengan harga Pyth dari tx/arsip yang tercatat; alasan ditulis di `docs/stale-log.md`. Commit.
 
 ---
 
@@ -253,7 +253,7 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
 
 - [ ] Soft launch **Sen 7 Des siang** (user sebagai caller pertama, lalu komunitas); keeper harus sudah hidup.
 - [ ] UAT gelombang 1 & 2 (spec §10); catat temuan di `docs/uat.md`.
-- [ ] P1 jika waktu cukup: leaderboard (FR-30), Follow di Phoenix `https://www.phoenix.trade/<SYMBOL>` + mark price dari `GET https://perp-api.phoenix.trade/exchange/markets` (FR-34/35).
+- [x] P1 jika waktu cukup: leaderboard (FR-30), Follow di Phoenix `https://www.phoenix.trade/<SYMBOL>` + mark price dari `GET https://perp-api.phoenix.trade/exchange/markets` (FR-34/35).
 - [ ] README: apa yang dibangun selama hackathon vs yang dipakai (pm-AMM, burner kit), arsitektur, batasan jujur (window Pyth, jalur Stale, devnet only), metodologi traksi, angka traksi dengan link explorer.
 - [ ] Video demo ≤ 3 menit.
 - [ ] Regresi akhir 3× E2E, lalu submit ≥ 1 jam sebelum 04:00 WIB.

@@ -344,18 +344,18 @@ Market dimulai di probabilitas wajar, bukan 50%, supaya arbitrase tidak langsung
 - **Keputusan:** dihitung off-chain (paket `core`, dipakai web dan relayer), dikirim sebagai argumen `initial_price_bps`. Program hanya memvalidasi: rentang 300–9700 bps, dan konsistensi arah (Above dengan K > S → P0 ≤ 5000; Above dengan K < S → P0 ≥ 5000; kebalikannya untuk Below). Ini mencegah caller membuka market dengan odds yang jelas tidak wajar tanpa membebani compute dengan Φ on-chain.
 
 ### 4.5 Alur data utama
-1. **Buat call:** client menyusun transaksi (create ATA authority + `create_call` + `deposit_liquidity`, membaca akun price feed sponsor Pyth). Caller menandatangani. Relayer memvalidasi allowlist, mensimulasikan, co-sign sebagai fee payer, lalu mengirim.
+1. **Buat call:** client menyusun transaksi (create ATA authority + `create_call` + `deposit_liquidity`, membaca akun price feed sponsor Pyth). Relayer **presign** lebih dulu (`/api/relay/presign`: allowlist + batas laju, tidak mengirim apa pun), lalu caller menandatangani, lalu `/api/relay` memeriksa ulang allowlist dan tanda tangan caller, mensimulasikan, dan mengirim. Urutan ini perlu karena wallet seperti Solflare menambah instruksi priority fee ke transaksi yang belum ditandatangani pihak lain (UAT F-12).
 2. **Trade:** client menyusun swap pm-AMM dengan `quoteSwap` + batas slippage. User menandatangani dan membayar fee sendiri (burner punya 0,02 SOL).
 3. **Resolve:** keeper memantau akun price feed sponsor. Begitu `publish_time` ≥ `end_ts` (dan masih di window), keeper mengirim `resolve_call` dalam 1 transaksi. Tidak butuh Hermes atau API key. Siapa pun bisa melakukan hal yang sama dari tombol Resolve.
 4. **Claim:** user memanggil instruksi redeem pm-AMM dari halaman call.
 5. **Index:** webhook Helius untuk program `crier` dan market Crier di pm-AMM masuk ke Supabase.
 
 ### 4.6 Desain relayer (titik paling sensitif keamanan)
-- Hanya menerima transaksi yang berisi instruksi dari: ComputeBudget, Associated Token (create idempotent), `crier::create_call`, `pm_amm::deposit_liquidity`.
-- Relayer harus menjadi fee payer; caller harus ikut menandatangani.
+- Hanya menerima transaksi yang berisi instruksi dari: ComputeBudget (maks 1 CU limit ≤ 1,4M + 1 priority fee ≤ 200.000 µlamport, posisi bebas), Associated Token (create idempotent), `crier::create_call`, `pm_amm::deposit_liquidity`. Pesan tolak menyebut program yang tidak diizinkan.
+- Relayer harus menjadi fee payer; caller harus ikut menandatangani (diperiksa saat kirim; saat presign belum ada tanda tangan caller).
 - Menolak transaksi yang mentransfer SOL/token dari akun relayer, kecuali rent untuk akun yang dibuat instruksi di atas dan top-up Caller authority di dalam `create_call` (dibatasi on-chain oleh perhitungan rent).
 - Simulasi wajib sebelum kirim. Jika gagal, kirim pesan "Call belum dibuat. Tidak ada yang ditagih."
-- Batas laju: 5 call/jam per wallet, 20/jam per IP. Saldo relayer dipantau; alert di bawah 1 SOL.
+- Batas laju: 5 call/jam per wallet, 20/jam per IP, 60/hari global (`RELAYER_DAILY_CALLS`). Relayer berhenti di bawah 0,15 SOL (`RELAYER_FLOOR_LAMPORTS`).
 
 ### 4.7 Penanganan error
 | Situasi | Perilaku |
