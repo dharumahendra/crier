@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { engage } from "./helpers";
 
 /**
  * Real devnet flow: a fresh burner makes a call through the relayer, backs it,
@@ -14,7 +15,7 @@ test("TC-W08 + TC-W05 + TC-W07: create a call, back it, sell", async ({ page }, 
   });
 
   await page.goto("/new");
-  await page.keyboard.press("Shift"); // a human gesture starts funding
+  await engage(page); // a human gesture starts funding
   await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
 

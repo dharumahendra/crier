@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { engage } from "./helpers";
 
 // TC-N05: devnet banner and disclaimer on every page.
 for (const path of ["/", "/new", "/stats", "/callers"]) {
@@ -22,7 +23,7 @@ test("TC-W01 burner is created and funded", async ({ page }) => {
   // Bots that only load the page must not spend the drip: nothing is requested before a gesture.
   await page.waitForTimeout(4000);
   expect(funding).toEqual([]);
-  await page.keyboard.press("Shift");
+  await engage(page); // a human gesture starts funding
   const chip = page.getByTestId("wallet-chip");
   await expect(chip).toContainText("mUSDC", { timeout: 90_000 });
   await expect.poll(() => funding.length, { timeout: 60_000 }).toBeGreaterThan(0);
@@ -59,7 +60,7 @@ test("wallet menu offers Solflare, Phantom, Backpack and MetaMask", async ({ pag
   const call = (await (await page.request.get("/api/snapshot")).json()).calls.find((c: { phase: string }) => c.phase === "live");
   test.skip(!call, "needs a live call");
   await page.goto(`/c/${call.address}`);
-  await page.keyboard.press("Shift");
+  await engage(page); // a human gesture starts funding
   await expect(page.getByTestId("use-own-wallet")).toBeVisible({ timeout: 90_000 });
   await page.getByTestId("use-own-wallet").click();
   await expect(page.getByTestId("wallet-menu")).toBeInViewport({ timeout: 5000 });

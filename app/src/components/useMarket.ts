@@ -35,16 +35,34 @@ export function usePosition(market: MarketState | null) {
   const [position, setPosition] = useState<Position | null>(null);
   const yes = market?.yesMint.toBase58();
   const no = market?.noMint.toBase58();
-  const reload = useCallback(async () => {
-    if (!publicKey || !yes || !no) return;
-    const p = await fetchPosition(getClients(), publicKey, { yesMint: new PublicKey(yes), noMint: new PublicKey(no) }).catch(
-      () => null,
-    );
-    if (p) setPosition(p);
+  const read = useCallback(async () => {
+    if (!publicKey || !yes || !no) return null;
+    return fetchPosition(getClients(), publicKey, { yesMint: new PublicKey(yes), noMint: new PublicKey(no) }).catch(() => null);
   }, [publicKey, yes, no]);
+
+  /**
+   * Re-read the position. After a transaction pass the position seen before it:
+   * right after confirmation an RPC node can still serve the old balances (or a 429),
+   * so keep reading until they change, for up to ~15 s.
+   */
+  const reload = useCallback(
+    async (before?: Position | null) => {
+      const same = (p: Position) => before && p.yesRaw === before.yesRaw && p.noRaw === before.noRaw;
+      for (let i = 0; i < (before ? 10 : 1); i++) {
+        const p = await read();
+        if (p) setPosition(p);
+        if (p && !same(p)) return;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    },
+    [read],
+  );
+
   useEffect(() => {
     setPosition(null);
     void reload();
+    const poll = setInterval(() => void reload(), 20_000);
+    return () => clearInterval(poll);
   }, [reload]);
   return { position, reload };
 }

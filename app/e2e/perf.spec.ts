@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { devices, expect, test, type Page } from "@playwright/test";
+import { engage } from "./helpers";
 
 /**
  * Performance checks against a running deployment (PERF=1, set E2E_BASE_URL):
@@ -46,7 +47,7 @@ test("TC-N01: throttled mobile load and time to a usable trade button", async ({
     });
     const t0 = Date.now();
     await p.goto(`/c/${call}`, { waitUntil: "load" });
-    await p.keyboard.press("Shift"); // a human gesture starts funding
+    await engage(p); // a human gesture starts funding
     const lcp = await p.evaluate(
       () =>
         new Promise<number>((resolve) => {
@@ -70,7 +71,7 @@ test("TC-N02: 20 trades, click to confirmed", async ({ page }, info) => {
   test.setTimeout(10 * 60_000);
   const call = await liveCall(page);
   await page.goto(`/c/${call}`);
-  await page.keyboard.press("Shift"); // a human gesture starts funding
+  await engage(page); // a human gesture starts funding
   await page.getByTestId("side-back").click();
   await page.locator("#amount").fill("1");
   const times: number[] = [];

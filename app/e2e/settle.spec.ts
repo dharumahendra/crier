@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { engage } from "./helpers";
 
 /**
  * Settlement on real devnet, in two runs (a call must live at least 15 minutes):
@@ -25,7 +26,7 @@ test("open: short call, Back and Fade", async ({ page }) => {
   test.skip(phase !== "open");
   test.setTimeout(6 * 60_000);
   await page.goto("/new");
-  await page.keyboard.press("Shift"); // a human gesture starts funding
+  await engage(page); // a human gesture starts funding
   await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
 

@@ -70,7 +70,7 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
 
   const afterTx = async (text: string, sig: string) => {
     setNotice({ kind: "ok", text, sig });
-    await Promise.all([reloadMarket(), reloadPosition(), wallet.refresh()]);
+    await Promise.all([reloadMarket(), reloadPosition(position ?? { yesRaw: 0n, noRaw: 0n, usdcRaw: 0n }), wallet.refresh()]);
     onChanged?.();
   };
 
