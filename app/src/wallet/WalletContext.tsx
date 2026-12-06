@@ -118,6 +118,19 @@ function Inner({ children }: { children: ReactNode }) {
     };
   }, [connection, publicKey, kind, topUp]);
 
+  // Tag the wallet type once per session so /stats can split burner and connected traders.
+  useEffect(() => {
+    if (!address || status !== "ready") return;
+    const k = `crier-kind:${kind}:${address}`;
+    if (sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, "1");
+    void fetch("/api/wallet-kind", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ wallet: address, kind }),
+    }).catch(() => {});
+  }, [address, kind, status]);
+
   const sign = useCallback(
     async (tx: Transaction): Promise<Transaction> => {
       if (kind === "connected") {

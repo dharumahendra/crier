@@ -13,3 +13,4 @@ export { default as crierIdl } from "./idl/crier.json";
 export type { Crier } from "./idl/crier";
 export * from "./relay";
 export * from "./keeper";
+export * from "./activity";
