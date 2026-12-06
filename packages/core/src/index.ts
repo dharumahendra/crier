@@ -12,3 +12,4 @@ export * from "./trade";
 export { default as crierIdl } from "./idl/crier.json";
 export type { Crier } from "./idl/crier";
 export * from "./relay";
+export * from "./keeper";
