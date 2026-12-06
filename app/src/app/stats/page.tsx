@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import { getStats } from "@/lib/server/activity";
-import { explorerAddress } from "@/lib/env";
+import { explorerAddress, explorerTx } from "@/lib/env";
+import Link from "next/link";
+import type { Origin } from "@/lib/ledger";
 import { CRIER_PROGRAM_ID, PM_AMM_PROGRAM_ID } from "@crier/core";
 
 export const metadata: Metadata = { title: "Traction" };
 export const dynamic = "force-dynamic";
 
+const ORIGIN: Record<Origin, string> = { independent: "Independent", self: "Caller on own call", builder: "Crier team" };
+const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+const when = (t: number | null) => (t ? new Date(t * 1000).toISOString().slice(5, 16).replace("T", " ") : "");
 const n = (v: number, d = 0) => v.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
 
 function Figure({ value, label, testId }: { value: string; label: string; testId?: string }) {
@@ -61,6 +66,82 @@ export default async function StatsPage() {
           the Crier program controls plus what callers already withdrew. The wallet type is tagged by the Crier app when a
           wallet first loads. All amounts are devnet test tokens.
         </p>
+      </section>
+      <section className="mt-12" aria-labelledby="ledger">
+        <h2 id="ledger" className="font-display text-4xl font-black leading-none">Every trade</h2>
+        <p className="mt-2 max-w-prose text-sm text-ink-soft">
+          Each row links to its transaction on Solana Explorer. Trades by wallets the Crier team runs, and by callers on
+          their own calls, are labelled so they can be left out.{" "}
+          <a className="underline" href="/api/stats/trades" data-testid="ledger-json">
+            Download all as JSON
+          </a>
+          .
+        </p>
+        <table className="mt-5 w-full max-w-3xl text-left text-sm" data-testid="origin-totals">
+          <thead className="text-ink-soft">
+            <tr>
+              <th className="py-1 font-medium">Who</th>
+              <th className="py-1 text-right font-medium">Trades</th>
+              <th className="py-1 text-right font-medium">mUSDC</th>
+              <th className="py-1 text-right font-medium">Wallets</th>
+            </tr>
+          </thead>
+          <tbody className="tabular-nums">
+            {(["independent", "self", "builder"] as Origin[]).map((o) => (
+              <tr key={o} className="border-t border-rule" data-testid={`origin-${o}`}>
+                <td className="py-1.5">{ORIGIN[o]}</td>
+                <td className="py-1.5 text-right">{n(s.ledger.byOrigin[o].trades)}</td>
+                <td className="py-1.5 text-right">{n(s.ledger.byOrigin[o].volumeUsdc, 2)}</td>
+                <td className="py-1.5 text-right">{n(s.ledger.byOrigin[o].traders)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div className="mt-6 overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-left text-sm" data-testid="ledger-table">
+            <thead className="text-ink-soft">
+              <tr>
+                <th className="py-1 font-medium">UTC</th>
+                <th className="py-1 font-medium">Call</th>
+                <th className="py-1 font-medium">Trade</th>
+                <th className="py-1 text-right font-medium">mUSDC</th>
+                <th className="py-1 font-medium">Wallet</th>
+                <th className="py-1 font-medium">Who</th>
+                <th className="py-1 font-medium">Tx</th>
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {s.ledger.rows.slice(0, 150).map((r) => (
+                <tr key={`${r.signature}-${r.label}`} className="border-t border-rule" data-testid="ledger-row">
+                  <td className="py-1.5 pr-3 whitespace-nowrap text-muted">{when(r.blockTime)}</td>
+                  <td className="py-1.5 pr-3">
+                    <Link className="underline-offset-2 hover:underline" href={`/c/${r.call}`}>
+                      {r.headline}
+                    </Link>
+                  </td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">{r.label}</td>
+                  <td className="py-1.5 pr-3 text-right">{n(r.usdc, 2)}</td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">
+                    <a className="underline-offset-2 hover:underline" href={explorerAddress(r.trader)} target="_blank" rel="noreferrer">
+                      {short(r.trader)}
+                    </a>{" "}
+                    <span className="text-muted">{r.wallet}</span>
+                  </td>
+                  <td className="py-1.5 pr-3 whitespace-nowrap">{ORIGIN[r.origin]}</td>
+                  <td className="py-1.5">
+                    <a className="underline" href={explorerTx(r.signature)} target="_blank" rel="noreferrer">
+                      {short(r.signature)}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {s.ledger.rows.length > 150 && (
+            <p className="mt-2 text-sm text-muted">Showing the latest 150 of {n(s.ledger.rows.length)}. The JSON has all of them.</p>
+          )}
+        </div>
       </section>
     </div>
   );

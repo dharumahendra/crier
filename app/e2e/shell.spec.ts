@@ -39,3 +39,17 @@ test("feed lists calls from devnet", async ({ page }, info) => {
   await expect(page.getByTestId("call-row").first()).toBeVisible();
   await page.screenshot({ path: `../target/e2e-home-${info.project.name}.png`, fullPage: true });
 });
+
+// Traction is auditable: every trade listed with an explorer link, and the full list as JSON.
+test("stats lists every trade with an origin", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/stats");
+  await expect(page.getByTestId("ledger-row").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId("ledger-row").first().getByRole("link").last()).toHaveAttribute("href", /explorer\.solana\.com\/tx\/.+cluster=devnet/);
+  const r = await page.request.get("/api/stats/trades");
+  expect(r.ok()).toBe(true);
+  const j = await r.json();
+  expect(j.cluster).toBe("devnet");
+  expect(j.trades.length).toBeGreaterThan(0);
+  expect(Object.keys(j.totals).sort()).toEqual(["builder", "independent", "self"]);
+});

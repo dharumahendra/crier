@@ -94,7 +94,9 @@ test("TC-N02: 20 trades, click to confirmed", async ({ page }, info) => {
     lastHref = await link.getAttribute("href");
     times.push(Date.now() - t0);
   }
-  results.tcN02 = { call, trades: times.length, p50Ms: pct(times, 50), p95Ms: pct(times, 95), times };
+  // The signer of this tx is the Crier team's test wallet: add it to BUILDER_WALLETS so /stats labels its trades.
+  console.log(`last perf trade (its signer goes in BUILDER_WALLETS): ${lastHref}`);
+  results.tcN02 = { call, lastTx: lastHref, trades: times.length, p50Ms: pct(times, 50), p95Ms: pct(times, 95), times };
   console.log(JSON.stringify({ p50Ms: results.tcN02 && pct(times, 50), p95Ms: pct(times, 95) }));
   writeFileSync("../target/perf.json", JSON.stringify({ base: process.env.E2E_BASE_URL, at: new Date().toISOString(), ...results }, null, 1));
 });

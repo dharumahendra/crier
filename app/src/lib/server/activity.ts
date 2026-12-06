@@ -4,6 +4,13 @@ import { callerAuthorityUsdc, parseTrades, tokenAmount, toUsdc, totals, type Tra
 import { cached } from "./cache";
 import { getSnapshot, withRpc } from "./chain";
 import { getStore } from "./limits";
+import { buildLedger, type Ledger } from "@/lib/ledger";
+import { HOUSE_CALLER } from "@/lib/env";
+
+/** Wallets run by the Crier team (house caller, test runs). Comma-separated in BUILDER_WALLETS. */
+export const BUILDER_WALLETS = new Set(
+  [HOUSE_CALLER, ...(process.env.BUILDER_WALLETS ?? "").split(",")].map((s) => s.trim()).filter(Boolean),
+);
 
 /** Parsed trades by signature; grows incrementally (public RPC friendly). */
 const parsed = new Map<string, Trade[]>();
@@ -45,6 +52,7 @@ export interface StatsDto {
   creatorFeesUsdc: number;
   /** True while older history is still being parsed. */
   partial: boolean;
+  ledger: Ledger;
 }
 
 export function getStats(): Promise<StatsDto> {
@@ -57,10 +65,17 @@ export function getStats(): Promise<StatsDto> {
     const store = getStore();
     let burner = 0;
     let connected = 0;
+    const kinds = new Map<string, "burner" | "connected">();
     for (const w of t.traders) {
-      if ((await store.get(`wkind:connected:${w}`)) > 0) connected++;
-      else if ((await store.get(`wkind:burner:${w}`)) > 0) burner++;
+      if ((await store.get(`wkind:connected:${w}`)) > 0) {
+        connected++;
+        kinds.set(w, "connected");
+      } else if ((await store.get(`wkind:burner:${w}`)) > 0) {
+        burner++;
+        kinds.set(w, "burner");
+      }
     }
+    const ledger = buildLedger(trades, snap.calls, { builders: BUILDER_WALLETS, kinds });
     const callers = Object.keys(snap.callers);
     const infos = await withRpc((c) => c.getMultipleAccountsInfo(callers.map((k) => callerAuthorityUsdc(new PublicKey(k)))));
     const unwithdrawn = infos.reduce((s, i) => s + toUsdc(tokenAmount(i?.data) ?? 0n), 0);
@@ -78,6 +93,7 @@ export function getStats(): Promise<StatsDto> {
       volumeUsdc: t.volumeUsdc,
       creatorFeesUsdc: unwithdrawn + withdrawn,
       partial: parsed.size - before >= MAX_NEW_TX_PER_REFRESH,
+      ledger,
     };
   });
 }
