@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // TC-N05: devnet banner and disclaimer on every page.
-for (const path of ["/", "/new", "/stats"]) {
+for (const path of ["/", "/new", "/stats", "/callers"]) {
   test(`TC-N05 banner + disclaimer on ${path}`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByTestId("devnet-banner")).toContainText("devnet");
