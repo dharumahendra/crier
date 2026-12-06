@@ -1,8 +1,15 @@
 /** Public config (safe in the browser). Devnet only. */
-export const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? "https://api.devnet.solana.com";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+/**
+ * The browser's RPC: our /api/rpc proxy (keyed provider on the server, keyless
+ * fallbacks) unless NEXT_PUBLIC_RPC_URL overrides it.
+ */
+export const RPC_URL =
+  process.env.NEXT_PUBLIC_RPC_URL ?? `${typeof window !== "undefined" ? window.location.origin : SITE_URL}/api/rpc`;
+/** Account-change subscriptions only; every read and confirmation also works by HTTP polling. */
+export const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? "wss://api.devnet.solana.com";
 
-if (/mainnet/i.test(RPC_URL)) {
+if (/mainnet/i.test(RPC_URL) || /mainnet/i.test(WS_URL)) {
   throw new Error("Crier is devnet only: refusing a mainnet RPC URL.");
 }
 

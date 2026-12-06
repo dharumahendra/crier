@@ -14,6 +14,14 @@ test("TC-W08 + TC-W05 + TC-W07: create a call, back it, sell", async ({ page }, 
     if (m.type() === "error" && !/429|Failed to load resource/.test(m.text())) console.log(`[browser] ${m.text().slice(0, 300)}`);
   });
 
+  // Browser RPC goes through /api/rpc (keyed provider + fallbacks), never straight to the public devnet RPC.
+  const direct: string[] = [];
+  let proxied = 0;
+  page.on("request", (r) => {
+    if (/^https:\/\/api\.devnet\.solana\.com/.test(r.url())) direct.push(r.url());
+    if (r.url().endsWith("/api/rpc")) proxied++;
+  });
+
   await page.goto("/new");
   await engage(page); // a human gesture starts funding
   await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
@@ -63,4 +71,7 @@ test("TC-W08 + TC-W05 + TC-W07: create a call, back it, sell", async ({ page }, 
   await page.getByTestId("sell-confirm").click();
   await expect(page.getByTestId("trade-notice")).toContainText("Sold", { timeout: 120_000 });
   await expect(page.getByTestId("position")).toHaveCount(0, { timeout: 60_000 });
+
+  expect(direct).toEqual([]);
+  expect(proxied).toBeGreaterThan(5);
 });

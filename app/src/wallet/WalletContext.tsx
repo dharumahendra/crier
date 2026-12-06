@@ -13,7 +13,8 @@ import {
   Transaction,
   type TransactionInstruction,
 } from "@solana/web3.js";
-import { RPC_URL } from "@/lib/env";
+import { RPC_URL, WS_URL } from "@/lib/env";
+import { confirmSignature } from "@/lib/confirm";
 import {
   type Balances,
   LOW,
@@ -58,7 +59,7 @@ export function useActiveWallet(): ActiveWallet {
 }
 
 function Inner({ children }: { children: ReactNode }) {
-  const connection = useMemo(() => new Connection(RPC_URL, "confirmed"), []);
+  const connection = useMemo(() => new Connection(RPC_URL, { commitment: "confirmed", wsEndpoint: WS_URL }), []);
   const adapter = useWallet();
   const [burner, setBurner] = useState<Keypair | null>(null);
   const [balances, setBalances] = useState<Balances | null>(null);
@@ -193,8 +194,8 @@ function Inner({ children }: { children: ReactNode }) {
       const tx = new Transaction({ feePayer: publicKey, blockhash, lastValidBlockHeight }).add(...ixs);
       const signed = await sign(tx);
       const sig = await connection.sendRawTransaction(signed.serialize(), { maxRetries: 3 });
-      const res = await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
-      if (res.value.err) throw Object.assign(new Error("Transaction failed on-chain."), { signature: sig, txError: res.value.err });
+      const res = await confirmSignature(connection, sig, lastValidBlockHeight);
+      if (res.err) throw Object.assign(new Error("Transaction failed on-chain."), { signature: sig, txError: res.err });
       return sig;
     },
     [connection, publicKey, sign],
@@ -234,7 +235,7 @@ function Inner({ children }: { children: ReactNode }) {
 export function WalletRoot({ children }: { children: ReactNode }) {
   // Empty adapter list: Wallet Standard wallets (Solflare, Phantom, Backpack) are auto-detected.
   return (
-    <ConnectionProvider endpoint={RPC_URL}>
+    <ConnectionProvider endpoint={RPC_URL} config={{ commitment: "confirmed", wsEndpoint: WS_URL }}>
       <WalletProvider wallets={[]} autoConnect>
         <Inner>{children}</Inner>
       </WalletProvider>

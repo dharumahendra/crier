@@ -15,6 +15,7 @@ import {
   type Direction,
 } from "@crier/core";
 import { getClients } from "@/lib/clients";
+import { confirmSignature } from "@/lib/confirm";
 import { friendlyError } from "@/lib/txError";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { useLivePrice, useNow } from "@/components/hooks";
@@ -106,7 +107,7 @@ export function NewCallForm() {
 
   const submit = async () => {
     if (!input || !wallet.publicKey) return;
-    setBusy("Preparing your callâ€¦");
+    setBusy("Preparing your call…");
     setError(null);
     try {
       const r = await fetch("/api/relay");
@@ -122,9 +123,9 @@ export function NewCallForm() {
         payer: new PublicKey(relayer),
         marketId,
       });
-      setBusy("Sign in your walletâ€¦");
+      setBusy("Sign in your wallet…");
       const tx = await wallet.signForRelay(built.instructions, new PublicKey(relayer));
-      setBusy("Opening the market on Solanaâ€¦");
+      setBusy("Opening the market on Solana…");
       const sent = await fetch("/api/relay", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -132,8 +133,10 @@ export function NewCallForm() {
       });
       const res = await sent.json();
       if (!sent.ok) throw new Error(res.detail ? `${res.error} (${res.detail})` : res.error);
-      const conf = await wallet.connection.confirmTransaction(res.signature, "confirmed");
-      if (conf.value.err) throw new Error("Call not created. The transaction failed on-chain.");
+      // The relayer signed with a fresh blockhash: valid for ~150 blocks from now.
+      const height = await wallet.connection.getBlockHeight("confirmed");
+      const conf = await confirmSignature(wallet.connection, res.signature, height + 150);
+      if (conf.err) throw new Error("Call not created. The transaction failed on-chain.");
       await wallet.refresh();
       router.push(`/c/${callPda(built.market).toBase58()}?new=1`);
     } catch (e) {
@@ -154,7 +157,7 @@ export function NewCallForm() {
         <legend className="text-sm font-semibold text-ink-soft">Asset</legend>
         <Choice label="Asset" value={asset} onChange={setAsset} options={[{ id: "SOL", label: "SOL" }, { id: "BTC", label: "BTC" }]} />
         <p className="text-sm text-ink-soft" data-testid="spot">
-          {live ? <>Pyth price now {usd(live.price)}</> : "Reading the Pyth priceâ€¦"}
+          {live ? <>Pyth price now {usd(live.price)}</> : "Reading the Pyth price…"}
         </p>
       </fieldset>
 
@@ -249,7 +252,7 @@ export function NewCallForm() {
         disabled={!canSubmit}
         className="w-full rounded-2xl bg-ink px-5 py-4 font-display text-2xl font-extrabold text-paper hover:bg-ink-soft disabled:opacity-40"
       >
-        {busy ?? (wallet.status !== "ready" ? "Setting up your walletâ€¦" : "Publish this call")}
+        {busy ?? (wallet.status !== "ready" ? "Setting up your wallet…" : "Publish this call")}
       </button>
     </form>
   );

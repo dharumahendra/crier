@@ -73,3 +73,12 @@ test("wallet menu offers Solflare, Phantom, Backpack and MetaMask", async ({ pag
   await expect(page.getByTestId("wallet-option-metamask")).toHaveAttribute("data-action", mobile ? "desktop-only" : "install");
   await page.screenshot({ path: `../target/e2e-wallet-menu-${info.project.name}.png` });
 });
+// The RPC proxy forwards what the app needs and refuses heavy scans.
+test("rpc proxy allows reads, refuses getProgramAccounts", async ({ request }) => {
+  const ok = await request.post("/api/rpc", { data: { jsonrpc: "2.0", id: 1, method: "getLatestBlockhash", params: [{ commitment: "confirmed" }] } });
+  expect(ok.ok()).toBe(true);
+  expect((await ok.json()).result.value.blockhash).toBeTruthy();
+  const no = await request.post("/api/rpc", { data: { jsonrpc: "2.0", id: 2, method: "getProgramAccounts", params: ["11111111111111111111111111111111"] } });
+  expect(no.status()).toBe(400);
+  expect((await no.json()).error.message).toContain("getProgramAccounts");
+});

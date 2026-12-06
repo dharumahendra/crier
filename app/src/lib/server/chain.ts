@@ -12,6 +12,9 @@ const FALLBACKS = (process.env.RPC_FALLBACK_URLS ?? "https://api.devnet.solana.c
 
 for (const u of [PRIMARY, ...FALLBACKS]) if (/mainnet/i.test(u)) throw new Error("Crier is devnet only.");
 
+/** Every devnet RPC the server may use, primary first (also used by /api/rpc). */
+export const RPC_URLS = [PRIMARY, ...FALLBACKS];
+
 const make = (url: string) => new Connection(url, { commitment: "confirmed", disableRetryOnRateLimit: true });
 const connections = [PRIMARY, ...FALLBACKS].map(make);
 
