@@ -37,3 +37,7 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 *.log
+
+# Locally installed agent skills (not part of Crier)
+.agents/
+skills-lock.json
