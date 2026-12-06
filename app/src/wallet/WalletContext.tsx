@@ -41,7 +41,7 @@ export interface ActiveWallet {
   refresh(): Promise<void>;
   /** Sign with the active wallet, pay the fee, send and confirm. */
   send(ixs: TransactionInstruction[], opts?: { onSigned?: () => void }): Promise<string>;
-  /** Partially sign a tx whose fee payer is the relayer; returns base64. */
+  /** Relayer presigns (fee payer), then the active wallet signs; returns base64. */
   signForRelay(ixs: TransactionInstruction[], relayer: PublicKey): Promise<string>;
   /** Manual top-up from a button: always asks the faucet and reports the result as a toast. */
   topUp(): Promise<void>;
@@ -217,8 +217,20 @@ function Inner({ children }: { children: ReactNode }) {
     async (ixs: TransactionInstruction[], relayer: PublicKey) => {
       if (!publicKey) throw new Error("Wallet is still loading.");
       const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
-      const tx = new Transaction({ feePayer: relayer, blockhash, lastValidBlockHeight }).add(...ixs);
-      const signed = await sign(tx);
+      const unsigned = new Transaction({ feePayer: relayer, blockhash, lastValidBlockHeight }).add(...ixs);
+      // The relayer signs first: wallets (Solflare) add a priority fee to an unsigned
+      // tx, which the relayer allowlist then rejects. A tx that already carries the
+      // relayer's signature is signed as is.
+      const pre = await fetch("/api/relay/presign", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          tx: unsigned.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),
+        }),
+      });
+      const body = await pre.json().catch(() => ({}));
+      if (!pre.ok || !body.tx) throw new Error(body.error ?? "Call not created. Nothing was charged.");
+      const signed = await sign(Transaction.from(Uint8Array.from(atob(body.tx), (c) => c.charCodeAt(0))));
       return signed.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64");
     },
     [connection, publicKey, sign],

@@ -3,6 +3,7 @@ import {
   ComputeBudgetProgram,
   Connection,
   Keypair,
+  PublicKey,
   SystemProgram,
   Transaction,
   TransactionInstruction,
@@ -109,5 +110,35 @@ describe("validateRelayTx", () => {
   it("rejects duplicated create_call", async () => {
     const { tx } = await txWith((ixs) => [...ixs, ixs[1]]);
     expect(validateRelayTx(tx, relayer)).toMatchObject({ ok: false });
+  });
+
+  it("presign mode accepts the create tx before the caller signs", async () => {
+    const { tx } = await txWith(undefined, { sign: false });
+    expect(validateRelayTx(tx, relayer, { callerSigned: false })).toMatchObject({ ok: true });
+  });
+
+  it("presign mode still enforces the allowlist", async () => {
+    const { tx } = await txWith((ixs) => [...ixs, SystemProgram.transfer({ fromPubkey: relayer, toPubkey: caller, lamports: 1 })], { sign: false });
+    expect(validateRelayTx(tx, relayer, { callerSigned: false })).toMatchObject({ ok: false });
+  });
+
+  it("accepts a capped compute price a wallet appended after the deposit", async () => {
+    const { tx } = await txWith((ixs) => [...ixs, ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 50_000 })]);
+    expect(validateRelayTx(tx, relayer)).toMatchObject({ ok: true });
+  });
+
+  it("rejects two compute limit instructions", async () => {
+    const { tx } = await txWith((ixs) => [...ixs, ComputeBudgetProgram.setComputeUnitLimit({ units: 200_000 })]);
+    expect(validateRelayTx(tx, relayer)).toMatchObject({ ok: false });
+  });
+
+  it("names the unexpected program in the error", async () => {
+    const memo = new TransactionInstruction({
+      programId: new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"),
+      keys: [],
+      data: Buffer.from("hi"),
+    });
+    const { tx } = await txWith((ixs) => [...ixs, memo]);
+    expect(validateRelayTx(tx, relayer)).toMatchObject({ ok: false, error: expect.stringMatching(/MemoSq4g/) });
   });
 });

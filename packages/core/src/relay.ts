@@ -26,30 +26,54 @@ export type RelayCheck =
 
 const fail = (error: string): RelayCheck => ({ ok: false, error });
 
+const KNOWN_PROGRAMS: [PublicKey, string][] = [
+  [CRIER_PROGRAM_ID, "Crier"],
+  [PM_AMM_PROGRAM_ID, "pm-AMM"],
+  [ASSOCIATED_TOKEN_PROGRAM_ID, "Associated Token"],
+  [TOKEN_PROGRAM_ID, "Token"],
+  [SystemProgram.programId, "System"],
+];
+const programName = (id: PublicKey) => KNOWN_PROGRAMS.find(([p]) => p.equals(id))?.[1] ?? id.toBase58();
+
+export interface RelayCheckOptions {
+  /**
+   * false = presign: the relayer signs first so wallets (e.g. Solflare) do not
+   * rewrite the transaction; the caller's signature is checked again on send.
+   */
+  callerSigned?: boolean;
+}
+
 /**
  * Spec §4.6 allowlist. The relayer signs only:
- *   ComputeBudget (≤ 2, capped) + crier::create_call + ATA create-idempotent
- *   (relayer pays, owner = this caller's authority PDA, mint = mUSDC) +
+ *   ComputeBudget (≤ 1 limit + ≤ 1 price, capped, any position) + crier::create_call +
+ *   ATA create-idempotent (relayer pays, owner = this caller's authority PDA, mint = mUSDC) +
  *   pm_amm::deposit_liquidity (signer = caller, same market).
  * The relayer key may appear only as fee payer, create_call.payer and ATA payer.
  */
-export function validateRelayTx(tx: Transaction, relayer: PublicKey): RelayCheck {
+export function validateRelayTx(tx: Transaction, relayer: PublicKey, opts: RelayCheckOptions = {}): RelayCheck {
+  const callerSigned = opts.callerSigned ?? true;
   if (!tx.feePayer?.equals(relayer)) return fail("The relayer must be the fee payer.");
-  const ixs = tx.instructions;
-  let cb = 0;
-  let i = 0;
-  for (; i < ixs.length && ixs[i].programId.equals(ComputeBudgetProgram.programId); i++) {
-    cb++;
-    const d = ixs[i].data;
-    if (d[0] === 2) {
+  let limits = 0;
+  let prices = 0;
+  const rest = [];
+  for (const ix of tx.instructions) {
+    if (!ix.programId.equals(ComputeBudgetProgram.programId)) {
+      rest.push(ix);
+      continue;
+    }
+    const d = ix.data;
+    if (d[0] === 2 && d.length >= 5) {
+      if (++limits > 1) return fail("Too many compute limit instructions.");
       if (d.readUInt32LE(1) > RELAY_MAX_CU) return fail("Compute limit is too high.");
-    } else if (d[0] === 3) {
+    } else if (d[0] === 3 && d.length >= 9) {
+      if (++prices > 1) return fail("Too many priority fee instructions.");
       if (Number(d.readBigUInt64LE(1)) > RELAY_MAX_PRIORITY_MICROLAMPORTS) return fail("Priority fee is too high.");
     } else return fail("Only compute limit and price instructions are allowed.");
   }
-  if (cb > 2) return fail("Too many compute budget instructions.");
-  const rest = ixs.slice(i);
-  if (rest.length !== 3) return fail("Expected exactly create_call, the fee account and the deposit.");
+  if (rest.length !== 3) {
+    const extra = rest.map((ix) => programName(ix.programId)).join(", ");
+    return fail(`Expected exactly create_call, the fee account and the deposit; got: ${extra || "nothing"}.`);
+  }
   const [create, ata, deposit] = rest;
 
   // create_call
@@ -88,6 +112,8 @@ export function validateRelayTx(tx: Transaction, relayer: PublicKey): RelayCheck
   for (const [n, ix] of rest.entries())
     for (const [k, meta] of ix.keys.entries())
       if (meta.pubkey.equals(relayer) && !allowed.has(`${tag[n]}:${k}`)) return fail("The relayer account is used where it is not allowed.");
+
+  if (!callerSigned) return { ok: true, caller, market };
 
   // Caller signature must be present and valid over this exact message.
   const sig = tx.signatures.find((s) => s.publicKey.equals(caller))?.signature;

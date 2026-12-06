@@ -222,7 +222,7 @@ const STEPS = [
 const FAQ = [
   {
     q: "Do I need SOL for gas?",
-    a: "No. When you first tap, the instant wallet in your browser gets 1,000 test mUSDC and a little devnet SOL for trade fees. Making a call costs you no SOL at all: Crier's relayer pays the fees and rent. Your own wallet can get test funds from the wallet menu.",
+    a: "No. When you first tap, the instant wallet in your browser gets 1,000 test mUSDC and a little devnet SOL for trade fees. Making a call costs almost no SOL: Crier's relayer pays the network fee and the market's rent, and you only pay a small rent for your own liquidity position. Your own wallet can get test funds from the wallet menu.",
   },
   {
     q: "What if the price feed stalls?",
