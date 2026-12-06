@@ -33,7 +33,7 @@ The value of each `*_SECRET_KEY` is the JSON byte array from the keypair file: `
 Project `crier-project`, services `@crier/app` and `@crier/keeper`, both from the GitHub repo, root directory = repo root.
 
 - `railpack.json` forces the Node provider (the root `Cargo.toml` otherwise makes Railpack pick Rust, and `pnpm` is missing).
-- `railway.json` sets shared watch patterns, so every push to `main` that touches `app/`, `keeper/`, `packages/core/` or the workspace files redeploys both services.
+- Auto-deploy: both services track `main` on GitHub. Watch paths live in the service settings (config-as-code `railway.json` is deprecated): app `/app/**`, keeper `/keeper/**`, both also `/packages/core/**`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/railpack.json`. Set them with `railway api` (`serviceInstanceUpdate` with `input.watchPatterns`); pass variables via `--variables @file.json`, because Windows PowerShell 5.1 strips the inner quotes of `--var` JSON.
 - `@crier/app`: build `pnpm --filter @crier/app build`, start `pnpm --filter @crier/app start`, `NEXT_PUBLIC_SITE_URL` = the Railway domain.
 - `@crier/keeper`: start `pnpm --filter @crier/keeper start`, variable `RAILPACK_BUILD_CMD=true` (no build step; runs with `tsx`).
 - Manual deploy from a clean tree: `git archive HEAD` to a temp dir, then `railway up <dir> --path-as-root -s <service>`.
