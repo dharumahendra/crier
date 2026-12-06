@@ -27,7 +27,7 @@ winners ──▶ pm_amm::claim_winnings        caller ──▶ crier::withdraw
 ```
 
 - **Program `crier`** (Anchor, `programs/crier`): one PDA per caller is the pm-AMM `market.authority`, so only the program can resolve, and creator fees land in an account the program controls. Resolution reads the Pyth sponsor price account and accepts only a price published inside `[end_ts, end_ts + max_publish_delay]`. Nobody can submit an outcome. Missed windows go stale and are settled by the admin, publicly labelled and not counted on the record.
-- **App** (`app/`, Next.js): burner wallet (no extension, funded on first load) or Solflare / Phantom / Backpack; Back / Fade / sell / claim; call creation through a relayer that signs only an allowlisted transaction shape; share cards; caller profiles; leaderboard; traction page from chain data.
+- **App** (`app/`, Next.js): burner wallet (no extension, funded on the first tap) or Solflare / Phantom / Backpack; Back / Fade / sell / claim; call creation through a relayer that signs only an allowlisted transaction shape; share cards; caller profiles; leaderboard; traction page from chain data.
 - **Keeper** (`keeper/`): resolves each call as soon as the Pyth account publishes inside its window, marks stale calls, and posts a "house" call every few hours so there is always something live.
 - **Core** (`packages/core`): transaction builders, accrual-aware quotes (mirrors pm-AMM's `compute_accrual`), decoders, relayer allowlist, trade parser. Shared by app, keeper and scripts.
 
@@ -47,12 +47,28 @@ Every call is a new market: a mint pair, a vault, metadata and a liquidity depos
 
 Assets: SOL and BTC (the devnet sponsor feeds that update often enough to settle within a 75 s / 150 s window).
 
+## Measured (production, 6 Dec 2026)
+
+| | Profile | Result |
+|---|---|---|
+| Call page LCP | Pixel 7, 150 ms RTT, 1.6 Mbps, 4× CPU | median 1.07 s |
+| Open a shared link with no wallet → trade button usable | same | median 8.3 s (includes devnet funding) |
+| Click Back → confirmed (20 trades) | Pixel 7 | p50 0.99 s, p95 3.56 s |
+
+Method: `app/e2e/perf.spec.ts`. UAT findings and fixes: [`docs/uat.md`](docs/uat.md). Live traction: [`/stats`](https://crier-sol.vercel.app/stats).
+
+## Next (not in this submission)
+
+- **Thesis on-chain:** store a hash of the caller's reasoning with the call, so the text cannot be edited after the fact. Needs a new account version; left out to avoid migrating live calls before the deadline.
+- **Blinks:** Back/Fade straight from a post on X. The action endpoints are simple, but the public Blinks registry (dial.to) was unreachable during the hackathon, so it could not be demoed.
+- **More assets** as devnet Pyth feeds update often enough; mainnet only with legal advice and geofencing.
+
 ## Sponsors and integrations
 
 - **pm-AMM** (PREDICTSpark): every call is a pm-AMM market; Crier is its `authority` through a PDA and routes the creator fee to the caller.
 - **Pyth**: settlement from the on-chain sponsor price accounts (no Hermes, no off-chain oracle).
 - **Solflare**: Wallet Standard connect and an "Open in Solflare" deeplink on every call for mobile.
-- **Phoenix**: a "Trade SOL perps on Phoenix" link with live open interest and max leverage, behind a clear mainnet warning.
+- **Phoenix**: the live Phoenix perp mark price next to the Pyth price on every call, plus a "Trade SOL perps on Phoenix" link with open interest and max leverage, behind a clear mainnet warning.
 - **RPC**: any devnet RPC; a keyed provider such as Helius is recommended for the server (`RPC_URL`).
 
 ## Run it locally
