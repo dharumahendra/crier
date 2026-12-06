@@ -518,12 +518,32 @@ export function NewCallForm() {
           disabled={!canSubmit}
           className="press flex w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 py-5 text-[18px] font-semibold text-ink hover:bg-accent-deep disabled:opacity-40"
         >
-          {busy ?? (wallet.status !== "ready" ? "Setting up your wallet…" : (
-            <>
-              Sign &amp; publish call <ArrowRight className="h-5 w-5" />
-            </>
-          ))}
+          {busy ??
+            (wallet.status === "error" ? (
+              "Wallet unavailable"
+            ) : wallet.status !== "ready" ? (
+              "Setting up your wallet…"
+            ) : notEnough ? (
+              `Needs ${liquidityNum.toLocaleString("en-US")} mUSDC`
+            ) : (
+              <>
+                Sign &amp; publish call <ArrowRight className="h-5 w-5" />
+              </>
+            ))}
         </button>
+        {(notEnough || wallet.status === "error") && (
+          <div className="grid gap-2" data-testid="create-funds">
+            {wallet.error && <p className="text-center text-[13px] text-rust">{wallet.error}</p>}
+            <button
+              type="button"
+              data-testid="create-topup"
+              onClick={() => void wallet.topUp()}
+              className="press w-full rounded-2xl border border-ink/30 px-5 py-3 text-[15px] font-semibold hover:bg-ink/5"
+            >
+              Get devnet test funds
+            </button>
+          </div>
+        )}
         <p className="text-center text-[13px] text-muted">You sign once. Limit: 5 calls/hour per wallet, 10 open at a time.</p>
       </aside>
     </form>

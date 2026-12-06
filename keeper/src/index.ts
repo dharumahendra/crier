@@ -26,6 +26,7 @@ import {
 } from "@crier/core";
 import { maybeHouseCall } from "./house";
 import { sendOnce } from "./send";
+import { claimAll, postFaucet, refillWallets, REFILL_MS } from "./refill";
 
 const PRIMARY = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 const FALLBACKS = (process.env.RPC_FALLBACK_URLS ?? "https://api.devnet.solana.com").split(",").map((s) => s.trim()).filter(Boolean);
@@ -174,6 +175,13 @@ async function main() {
   await scan();
   setInterval(scan, SCAN_MS);
   setInterval(() => void tick(), TICK_MS);
+  const refill = refillWallets(process.env.FAUCET_REFILL, keeper.publicKey.toBase58());
+  if (refill.length) {
+    const run = () =>
+      claimAll(refill, postFaucet).then((rs) => rs.forEach((r) => log(r.ok ? "refill_ok" : "refill_skip", { ...r })));
+    void run();
+    setInterval(() => void run(), REFILL_MS);
+  }
   if (process.env.PORT) {
     createServer((_, res) => {
       res.writeHead(200, { "content-type": "application/json" });

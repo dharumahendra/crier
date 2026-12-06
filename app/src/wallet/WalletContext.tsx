@@ -107,9 +107,10 @@ function Inner({ children }: { children: ReactNode }) {
       const b = r.sent.length ? await waitForBalances(connection, publicKey, before) : before;
       if (!isCurrent(a)) return;
       setBalances(b);
-      const unusable = !b || b.sol === 0 || b.usdc === 0;
       setError(r.problems.length ? r.problems.join(" ") : null);
-      setStatus(unusable && r.problems.length ? "error" : "ready");
+      // "ready" whenever balances are known: the panels then say what is missing and
+      // offer test funds, instead of a button stuck on "Setting up your wallet…".
+      setStatus(b ? "ready" : "error");
     },
     [connection, publicKey],
   );

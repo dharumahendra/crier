@@ -94,12 +94,16 @@ export async function fundWallet(owner: PublicKey, balances: Balances | null, op
   const jobs: Promise<void>[] = [];
   if (needUsdc)
     jobs.push(
-      postJson(FAUCET_URL, { wallet, role: "player" })
-        .then((r) => {
-          if (r.ok && r.json.signature) out.sent.push(r.json.signature);
-          else out.problems.push(r.json.error ? `mUSDC faucet: ${r.json.error}` : `mUSDC faucet is unavailable (${r.status}).`);
-        })
-        .catch(() => void out.problems.push("mUSDC faucet is unreachable.")),
+      (async () => {
+        const faucet = await postJson(FAUCET_URL, { wallet, role: "player" }).catch(() => null);
+        if (faucet?.ok && faucet.json.signature) return void out.sent.push(faucet.json.signature);
+        // The shared pm-AMM faucet has a global daily cap: fall back to Crier's own stock,
+        // unless the wallet already holds mUSDC (a manual top-up only asks the faucet).
+        const fallback = !balances || balances.usdc < LOW.usdc ? await postJson("/api/drip/usdc", { wallet }).catch(() => null) : null;
+        if (fallback?.ok && fallback.json.signature) return void out.sent.push(fallback.json.signature);
+        const why = faucet?.json.error ?? (faucet ? `unavailable (${faucet.status})` : "unreachable");
+        out.problems.push(fallback?.json.error ? `Test mUSDC: ${fallback.json.error}` : `mUSDC faucet: ${why}`);
+      })(),
     );
   if (needSol)
     jobs.push(

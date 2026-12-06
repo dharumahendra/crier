@@ -3,8 +3,9 @@ import { dayKey, type CounterStore } from "./limits";
 export const RELAY = {
   perWalletPerHour: 5,
   perIpPerHour: 20,
-  dailyCalls: Number(process.env.RELAYER_DAILY_CALLS ?? 40),
-  floorLamports: Number(process.env.RELAYER_FLOOR_LAMPORTS ?? 500_000_000),
+  dailyCalls: Number(process.env.RELAYER_DAILY_CALLS ?? 60),
+  // One call costs the relayer ~0.03 SOL of rent; keep a few calls of headroom.
+  floorLamports: Number(process.env.RELAYER_FLOOR_LAMPORTS ?? 150_000_000),
 };
 
 export type RelayDecision = { ok: true; commit(): Promise<void> } | { ok: false; status: number; error: string };

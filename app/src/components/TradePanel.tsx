@@ -387,7 +387,9 @@ export function TradePanel({ call, now, url, onChanged }: { call: CallView; now:
           >
             {busy === "buy"
               ? "Sending…"
-              : !ready
+              : wallet.status === "error"
+                ? "Wallet unavailable"
+                : !ready
                 ? "Setting up your wallet…"
                 : lowSol
                   ? "Needs devnet SOL for the fee"
@@ -405,6 +407,11 @@ export function TradePanel({ call, now, url, onChanged }: { call: CallView; now:
             >
               {wallet.status === "funding" ? "Sending test funds…" : "Get devnet test funds"}
             </button>
+          )}
+          {wallet.error && (ready ? lowFunds : wallet.status === "error") && (
+            <p className="mt-2 text-center text-[13px] text-rust" data-testid="wallet-error">
+              {wallet.error}
+            </p>
           )}
           {wallet.kind === "burner" && (
             <p className="mt-3 text-center text-[13px] opacity-80" data-testid="wallet-hint">
