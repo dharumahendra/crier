@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { PublicKey } from "@solana/web3.js";
+import { PublicKey, type AccountInfo } from "@solana/web3.js";
 import { deriveLpPosition } from "@pm-amm/sdk";
 import {
   PM_AMM_PROGRAM_ID,
@@ -9,6 +9,7 @@ import {
   buildWithdrawFeesIxs,
   callerAuthorityUsdc,
   decodeMarket,
+  lpHasPending,
   sortFeed,
   tokenAmount,
   toUsdc,
@@ -69,10 +70,18 @@ export function ProfileClient({
     if (!isMe || !resolvedKey) return setLpMarkets([]);
     const markets = resolvedKey.split(",");
     const owner = new PublicKey(caller);
+    const lpKeys = markets.map((m) => deriveLpPosition(PM_AMM_PROGRAM_ID, new PublicKey(m), owner));
     const infos = await wallet.connection
-      .getMultipleAccountsInfo(markets.map((m) => deriveLpPosition(PM_AMM_PROGRAM_ID, new PublicKey(m), owner)))
-      .catch(() => []);
-    setLpMarkets(markets.filter((_, i) => infos[i]));
+      .getMultipleAccountsInfo([...markets.map((m) => new PublicKey(m)), ...lpKeys])
+      .catch(() => [] as (AccountInfo<Buffer> | null)[]);
+    // The position account stays open after collecting, so check what is still owed.
+    setLpMarkets(
+      markets.filter((_, i) => {
+        const market = infos[i];
+        const lp = infos[markets.length + i];
+        return !!market && !!lp && lpHasPending(lp.data, market.data);
+      }),
+    );
   }, [isMe, resolvedKey, caller, wallet.connection]);
 
   useEffect(() => {

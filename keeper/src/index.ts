@@ -25,6 +25,7 @@ import {
   type ConfigAccount,
 } from "@crier/core";
 import { maybeHouseCall } from "./house";
+import { sendOnce } from "./send";
 
 const PRIMARY = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 const FALLBACKS = (process.env.RPC_FALLBACK_URLS ?? "https://api.devnet.solana.com").split(",").map((s) => s.trim()).filter(Boolean);
@@ -71,28 +72,18 @@ async function withRpc<T>(fn: (c: Connection) => Promise<T>): Promise<T> {
 }
 
 async function send(ixs: TransactionInstruction[], label: string, call: string): Promise<"ok" | "done-by-other" | "failed"> {
-  try {
-    const sig = await withRpc(async (c) => {
-      const { blockhash, lastValidBlockHeight } = await c.getLatestBlockhash("confirmed");
-      const tx = new Transaction({ feePayer: keeper.publicKey, blockhash, lastValidBlockHeight }).add(...ixs);
-      tx.sign(keeper);
-      // Preflight on: a losing race (TC-K03) fails in simulation and costs nothing.
-      const s = await c.sendRawTransaction(tx.serialize(), { maxRetries: 3 });
-      const r = await c.confirmTransaction({ signature: s, blockhash, lastValidBlockHeight }, "confirmed");
-      if (r.value.err) throw new Error(`${label} failed on-chain: ${JSON.stringify(r.value.err)}`);
-      return s;
-    });
-    log(`${label}_ok`, { call, sig });
+  const r = await sendOnce(conns, ixs, keeper);
+  const detail = r.attempts.join(" | ").slice(0, 800);
+  if (r.status === "ok") {
+    log(`${label}_ok`, { call, sig: r.sig, ...(detail ? { retried: detail } : {}) });
     return "ok";
-  } catch (e) {
-    const text = [String(e), ...(((e as { logs?: string[] }).logs) ?? [])].join("\n");
-    if (isAlreadyResolved(text)) {
-      log(`${label}_already`, { call });
-      return "done-by-other";
-    }
-    log(`${label}_error`, { call, error: text.slice(0, 500) });
-    return "failed";
   }
+  if (r.status === "rejected" && isAlreadyResolved(detail)) {
+    log(`${label}_already`, { call });
+    return "done-by-other";
+  }
+  log(`${label}_error`, { call, status: r.status, sig: r.sig, error: detail });
+  return "failed";
 }
 
 const clients = createClients(conns[0]);

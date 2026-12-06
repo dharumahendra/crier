@@ -90,6 +90,8 @@ test.describe("settle", () => {
     await expect(page.getByTestId("lp-collect").first()).toBeVisible({ timeout: 60_000 });
     await page.getByTestId("lp-collect").first().click();
     await expect(page.getByTestId("profile-notice")).toContainText("Collected", { timeout: 120_000 });
+    // The position account stays open; the button must still go away once nothing is owed.
+    await expect(page.getByTestId("lp-collect")).toHaveCount(0, { timeout: 60_000 });
     await page.screenshot({ path: "../target/e2e-after-collect.png", fullPage: true });
 
     const after = Number((await page.getByTestId("wallet-usdc").textContent())?.replace(/[^\d.]/g, ""));

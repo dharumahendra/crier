@@ -14,3 +14,4 @@ export type { Crier } from "./idl/crier";
 export * from "./relay";
 export * from "./keeper";
 export * from "./activity";
+export * from "./lp";
