@@ -169,6 +169,7 @@ export function ProfileClient({
                     <span className="text-ink-soft">{c?.headline ?? shortAddr(m)}</span>
                     <button
                       type="button"
+                      data-testid="lp-collect"
                       disabled={!!busy}
                       onClick={() => collect(m)}
                       className="rounded-full bg-paper px-4 py-1.5 text-sm font-semibold hover:bg-paper-deep disabled:opacity-40"
@@ -182,7 +183,7 @@ export function ProfileClient({
           </div>
         )}
         {notice && (
-          <p role="status" className={`mt-3 text-sm ${notice.ok ? "text-ok" : "text-fade-deep"}`}>
+          <p role="status" data-testid="profile-notice" className={`mt-3 text-sm ${notice.ok ? "text-ok" : "text-fade-deep"}`}>
             {notice.text}{" "}
             {notice.sig && (
               <a className="underline" href={explorerTx(notice.sig)} target="_blank" rel="noreferrer">
