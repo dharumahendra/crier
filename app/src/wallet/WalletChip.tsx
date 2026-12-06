@@ -7,6 +7,7 @@ import { useActiveWallet } from "./WalletContext";
 import { WalletOptions } from "./WalletOptions";
 import { walletIcon } from "./icons";
 import { Bolt, Close } from "@/components/ui";
+import { NetworkSwitch } from "@/components/NetworkSwitch";
 
 export const shortAddr = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const fmt = (n: number, d = 2) => n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -94,6 +95,10 @@ function WalletSheet({ onClose }: { onClose: () => void }) {
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="press -mt-1 -mr-1 grid h-10 w-10 place-items-center rounded-full hover:bg-ink/5">
             <Close className="h-6 w-6" />
           </button>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <span className="font-mono text-[12px] tracking-[0.1em] text-ink-soft uppercase">Network</span>
+          <NetworkSwitch />
         </div>
 
         {w.kind === "burner" ? (

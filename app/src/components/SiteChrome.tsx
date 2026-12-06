@@ -7,6 +7,7 @@ import { useActiveWallet } from "@/wallet/WalletContext";
 import { ArrowRight, ArrowUpRight, Close, Logo, Star } from "./ui";
 import { useLivePrice, useNow } from "./hooks";
 import { usd } from "./format";
+import { NetworkSwitch } from "./NetworkSwitch";
 
 const LINKS = [
   { href: "/#live", label: "Live calls" },
@@ -89,6 +90,7 @@ export function SiteChrome() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
+            <NetworkSwitch className="hidden xl:block" />
             <WalletChip tone={dark || landing ? "auto-dark" : "light"} landing={landing} dark={dark} />
             <Link
               href="/new"
