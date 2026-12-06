@@ -59,4 +59,8 @@ Project `crier-project`, services `@crier/app` (inactive) and `@crier/keeper`, b
 | relayer `9x6m…UcWu` | rent for user-created calls | 0.0300 SOL per call | 2.79 SOL | ~93 user calls |
 | drip `7JZe…3E` | 0.01 SOL to each new wallet (after a human gesture) | 0.01 SOL | 1.83 SOL, floor 0.2 | ~163 new wallets; daily cap 1.5 SOL |
 
-The devnet airdrop is rate limited (refused on 6 Dec), so top-ups come from https://faucet.solana.com (GitHub sign-in) or from the dev wallet. Re-measure with a read-only script that sums each wallet's balance changes per transaction kind.
+| drip `7JZe…3E` (mUSDC) | 100 mUSDC to a new wallet, only when the pm-AMM faucet refuses (`/api/drip/usdc`) | 100 mUSDC + ~0.002 SOL token account rent | 1,800 mUSDC on 7 Dec | The keeper claims 1,000 mUSDC from the faucet every 61 min for the drip wallet and itself (`FAUCET_REFILL`, default both; empty disables) |
+
+Per call measured on 7 Dec (tx `3Jyh…iKc`): relayer 0.02997 SOL, caller 0.000703 SOL (their LP position account).
+
+The devnet RPC airdrop is closed (410) (refused on 6 Dec), so top-ups come from https://faucet.solana.com (GitHub sign-in) or from the dev wallet. Re-measure with a read-only script that sums each wallet's balance changes per transaction kind.
