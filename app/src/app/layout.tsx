@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Fraunces, Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { WalletRoot } from "@/wallet/WalletContext";
 import { SiteChrome, SiteFooter } from "@/components/SiteChrome";
+import { Toaster } from "@/components/Toast";
 import { SITE_URL } from "@/lib/env";
 import "./globals.css";
 
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <SiteChrome />
           <main>{children}</main>
           <SiteFooter />
+          <Toaster />
         </WalletRoot>
       </body>
     </html>

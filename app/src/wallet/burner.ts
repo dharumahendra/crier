@@ -85,10 +85,11 @@ async function postJson(url: string, body: unknown) {
  * mUSDC from the pm-AMM faucet, devnet SOL from Crier's drip (the faucet skips
  * SOL when its reserve is low). Never throws.
  */
-export async function fundWallet(owner: PublicKey, balances: Balances | null): Promise<FundResult> {
+export async function fundWallet(owner: PublicKey, balances: Balances | null, opts: { force?: boolean } = {}): Promise<FundResult> {
   const out: FundResult = { sent: [], problems: [] };
   const wallet = owner.toBase58();
-  const needUsdc = !balances || balances.usdc < LOW.usdc;
+  // A manual request always asks the faucet for mUSDC (it enforces its own hourly limit).
+  const needUsdc = opts.force || !balances || balances.usdc < LOW.usdc;
   const needSol = !balances || balances.sol < LOW.sol;
   const jobs: Promise<void>[] = [];
   if (needUsdc)

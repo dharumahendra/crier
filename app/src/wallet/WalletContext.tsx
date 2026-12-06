@@ -26,6 +26,7 @@ import {
   loadOrCreateBurner,
   resetBurner,
 } from "./burner";
+import { toast } from "@/components/Toast";
 
 export type WalletKind = "burner" | "connected";
 export type WalletStatus = "loading" | "funding" | "ready" | "error";
@@ -42,6 +43,7 @@ export interface ActiveWallet {
   send(ixs: TransactionInstruction[], opts?: { onSigned?: () => void }): Promise<string>;
   /** Partially sign a tx whose fee payer is the relayer; returns base64. */
   signForRelay(ixs: TransactionInstruction[], relayer: PublicKey): Promise<string>;
+  /** Manual top-up from a button: always asks the faucet and reports the result as a toast. */
   topUp(): Promise<void>;
   burner: {
     exportKey(): string | null;
@@ -88,11 +90,20 @@ function Inner({ children }: { children: ReactNode }) {
   }, [connection, publicKey]);
 
   const topUp = useCallback(
-    async (before: Balances | null) => {
+    async (before: Balances | null, manual = false) => {
       if (!publicKey) return;
       const a = publicKey.toBase58();
       setStatus("funding");
-      const r = await fundWallet(publicKey, before);
+      const r = await fundWallet(publicKey, before, { force: manual });
+      if (manual) {
+        const got = r.sent.length > 0;
+        toast(
+          got ? "ok" : "error",
+          got
+            ? `Test funds sent${r.problems.length ? `. ${r.problems.join(" ")}` : ": 1,000 mUSDC on the way."}`
+            : r.problems.join(" ") || "No test funds were sent.",
+        );
+      }
       const b = r.sent.length ? await waitForBalances(connection, publicKey, before) : before;
       if (!isCurrent(a)) return;
       setBalances(b);
@@ -223,7 +234,7 @@ function Inner({ children }: { children: ReactNode }) {
     refresh,
     send,
     signForRelay,
-    topUp: () => topUp(balances),
+    topUp: () => topUp(balances, true),
     burner: {
       exportKey: exportBurner,
       importKey: (s) => setBurner(importBurner(s)),
