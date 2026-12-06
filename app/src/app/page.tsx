@@ -6,7 +6,7 @@ import { callerAuthorityUsdc, sortFeed, tokenAmount, toUsdc, type CallView, type
 import { CallRow, callerName } from "@/components/CallRow";
 import { useLivePrice, useNow, useSnapshot } from "@/components/hooks";
 import { hms, pct, usd } from "@/components/format";
-import { ArrowRight, ArrowUpRight, Asterisk, Kicker, Megaphone, Star } from "@/components/ui";
+import { ArrowRight, Asterisk, Kicker, Megaphone, Star } from "@/components/ui";
 import { useActiveWallet } from "@/wallet/WalletContext";
 
 type Filter = "all" | "SOL" | "BTC" | "soon" | "settled";
@@ -546,7 +546,7 @@ export default function Home() {
       </section>
 
       {/* FAQ */}
-      <section className="wrap grid gap-10 py-20 md:grid-cols-[1fr_1.6fr] md:py-28">
+      <section id="faq" className="wrap grid scroll-mt-24 gap-10 py-20 md:grid-cols-[1fr_1.6fr] md:py-28">
         <h2 className="display text-[54px] md:text-[80px]">Questions, answered.</h2>
         <div className="border-t border-rule">
           {FAQ.map((f, i) => (
@@ -564,24 +564,6 @@ export default function Home() {
       </section>
 
       {/* Footer CTA */}
-      <section className="bg-accent text-ink">
-        <div className="wrap flex flex-col items-start justify-between gap-10 py-20 md:flex-row md:items-center md:py-32">
-          <h2 className="display text-[64px] md:text-[128px] lg:text-[150px]">
-            Got a call?
-            <br />
-            Say it out loud.
-          </h2>
-          <Link
-            href="/new"
-            className="press group grid h-44 w-44 shrink-0 place-items-center rounded-full bg-ink text-center text-paper md:h-60 md:w-60"
-          >
-            <span>
-              <ArrowUpRight className="mx-auto h-8 w-8 text-accent transition-transform duration-500 group-hover:rotate-45" />
-              <span className="mt-3 block text-[18px] font-semibold">Make a call</span>
-            </span>
-          </Link>
-        </div>
-      </section>
     </>
   );
 }
