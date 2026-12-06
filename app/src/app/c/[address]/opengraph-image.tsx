@@ -132,7 +132,7 @@ export default async function Image({ params }: { params: Promise<{ address: str
         ) : (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
             {yes !== null ? (
-              <div style={{ display: "flex", flexDirection: "column", width: 460 }}>
+              <div style={{ display: "flex", flexDirection: "column", width: 420 }}>
                 <span style={{ fontSize: 26, fontWeight: 700 }}>
                   {Math.round(yes * 100)}% Back · {100 - Math.round(yes * 100)}% Fade
                 </span>
@@ -143,7 +143,7 @@ export default async function Image({ params }: { params: Promise<{ address: str
             ) : (
               <span style={{ fontSize: 24, color: "#9a948b" }}>Settled on-chain from Pyth · devnet test tokens</span>
             )}
-            <span style={{ fontSize: 26, color: ACCENT }}>Back it or fade it → {host}</span>
+            <span style={{ fontSize: 24, color: ACCENT, whiteSpace: "nowrap" }}>Back it or fade it → {host}</span>
           </div>
         )}
       </div>
