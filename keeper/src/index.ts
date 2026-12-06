@@ -24,6 +24,7 @@ import {
   type CallAccount,
   type ConfigAccount,
 } from "@crier/core";
+import { maybeHouseCall } from "./house";
 
 const PRIMARY = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 const FALLBACKS = (process.env.RPC_FALLBACK_URLS ?? "https://api.devnet.solana.com").split(",").map((s) => s.trim()).filter(Boolean);
@@ -99,6 +100,7 @@ let config: ConfigAccount | null = null;
 /** Open calls that end within the next scan or have ended. */
 const watch = new Map<string, CallAccount>();
 const inflight = new Set<string>();
+let houseBusy = false;
 const alerted = new Set<string>();
 const stats = { resolved: 0, staled: 0, lastScan: 0, lastTick: 0 };
 
@@ -112,6 +114,12 @@ async function scan() {
       if (call.status === "open" && call.endTs - now <= SCAN_MS / 1000 + 5) watch.set(addr, call);
     }
     stats.lastScan = now;
+    if (process.env.HOUSE_CALLS === "1" && !houseBusy) {
+      houseBusy = true;
+      maybeHouseCall({ conn: conns[0], clients, keeper, log }, snap.raw.calls.values())
+        .catch((e) => log("house_error", { error: String(e).slice(0, 300) }))
+        .finally(() => (houseBusy = false));
+    }
     if (watch.size) log("scan", { watching: watch.size, open: [...snap.raw.calls.values()].filter((c) => c.status === "open").length });
   } catch (e) {
     log("scan_error", { error: String(e).slice(0, 300) });

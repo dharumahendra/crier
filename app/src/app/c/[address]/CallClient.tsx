@@ -10,6 +10,7 @@ import { useLivePrice, useNow, useSnapshot } from "@/components/hooks";
 import { useMarket } from "@/components/useMarket";
 import { yesPrice } from "@crier/core";
 import { deadline, record, shortAddr, timeLeft, usd } from "@/components/format";
+import { HOUSE_CALLER } from "@/lib/env";
 
 function Distance({ call, price }: { call: CallView; price: number }) {
   const winning = call.direction === "above" ? price > call.target : price < call.target;
@@ -39,7 +40,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
       <p className="text-sm text-ink-soft">
         Called by{" "}
         <Link href={`/u/${call.caller}`} className="font-semibold text-ink underline-offset-4 hover:underline">
-          {shortAddr(call.caller)}
+          {call.caller === HOUSE_CALLER ? "Crier house" : shortAddr(call.caller)}
         </Link>
         {caller && (
           <span className="text-muted">

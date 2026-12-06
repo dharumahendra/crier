@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CallView, CallerRecord } from "@crier/core";
 import { OddsBar } from "./OddsBar";
 import { deadline, record, shortAddr, timeLeft, usd } from "./format";
+import { HOUSE_CALLER } from "@/lib/env";
 
 export function Outcome({ call }: { call: CallView }) {
   if (call.phase === "resolved") {
@@ -34,7 +35,7 @@ export function CallRow({ call, caller, now }: { call: CallView; caller?: Caller
         </div>
         <p className="mt-1 text-sm text-ink-soft">
           At {deadline(call.endTs)}, called by{" "}
-          <span className="font-medium text-ink">{shortAddr(call.caller)}</span>
+          <span className="font-medium text-ink">{call.caller === HOUSE_CALLER ? "Crier house" : shortAddr(call.caller)}</span>
           {caller && caller.callsWon + caller.callsLost > 0 && (
             <span className="text-muted"> ({record(caller.callsWon, caller.callsLost)})</span>
           )}
