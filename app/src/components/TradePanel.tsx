@@ -22,6 +22,7 @@ import { friendlyError, isSlippage } from "@/lib/txError";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { useMarket, usePosition } from "./useMarket";
 import { mUsdc, pct } from "./format";
+import { SELL_PORTIONS, sellPortion, type SellPortion } from "@/lib/portion";
 
 const PRESETS = [5, 10, 25];
 const fmtTok = (raw: bigint | number) => toUsdc(raw).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -51,6 +52,7 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [sellQuote, setSellQuote] = useState<SellQuote | null>(null);
+  const [sellPct, setSellPct] = useState<SellPortion>(100);
 
   const open = !!market && !market.resolved && now < market.endTs;
   const amountNum = Number(amount);
@@ -107,9 +109,11 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
       await afterTx(`${verb} with ${mUsdc(amountNum)}. You hold about ${fmtTok(res.q.expectedOutRaw)} ${side.toUpperCase()}.`, res.sig);
     });
 
-  const prepareSell = (s: Side) =>
+  const prepareSell = (s: Side, percent: SellPortion = sellPct) =>
     run("quote-sell", async () => {
-      const raw = s === "yes" ? position!.yesRaw : position!.noRaw;
+      setSellPct(percent);
+      const raw = sellPortion(s === "yes" ? position!.yesRaw : position!.noRaw, percent);
+      if (raw <= 0n) throw new Error("That share of your position is too small to sell. Pick a larger one.");
       const q = await quoteSellBySim(getClients(), {
         signer: wallet.publicKey!,
         market: new PublicKey(call.market),
@@ -313,7 +317,7 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
                       type="button"
                       data-testid={`sell-${s}`}
                       disabled={!!busy}
-                      onClick={() => prepareSell(s)}
+                      onClick={() => prepareSell(s, 100)}
                       className="shrink-0 rounded-full bg-paper px-4 py-1.5 text-sm font-semibold hover:bg-paper-deep disabled:opacity-40"
                     >
                       {busy === "quote-sell" ? "Pricing…" : "Sell"}
@@ -324,6 +328,24 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
           </ul>
           {sellQuote && (
             <div className="mt-3 rounded-2xl bg-paper p-3 text-sm">
+              <div className="mb-2 flex gap-2" role="radiogroup" aria-label="How much to sell">
+                {SELL_PORTIONS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    role="radio"
+                    aria-checked={sellPct === p}
+                    data-testid={`sell-pct-${p}`}
+                    disabled={!!busy}
+                    onClick={() => prepareSell(sellQuote.side, p)}
+                    className={`rounded-full px-3 py-1 font-semibold disabled:opacity-40 ${
+                      sellPct === p ? "bg-ink text-paper" : "bg-white text-ink hover:bg-paper-deep"
+                    }`}
+                  >
+                    {p === 100 ? "All" : `${p}%`}
+                  </button>
+                ))}
+              </div>
               Sell {fmtTok(sellQuote.amountRaw)} {sellQuote.side.toUpperCase()} for about{" "}
               <strong>{fmtTok(sellQuote.expectedOutRaw)} mUSDC</strong>?
               <div className="mt-2 flex gap-2">

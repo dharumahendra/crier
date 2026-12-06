@@ -44,9 +44,22 @@ test("TC-W08 + TC-W05 + TC-W07: create a call, back it, sell", async ({ page }, 
   await expect(page.getByTestId("position")).toContainText("YES", { timeout: 60_000 });
   await page.screenshot({ path: "../target/e2e-call-after-back.png", fullPage: true });
 
-  // Sell it back.
+  // UAT-04: sell half, the rest stays; then sell the rest.
+  const held = async () => Number((await page.getByTestId("position").locator("strong").first().innerText()).replace(/[^\d.]/g, ""));
+  const before = await held();
+  await page.getByTestId("sell-yes").click();
+  await expect(page.getByTestId("sell-confirm")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("sell-pct-50").click();
+  await expect(page.getByTestId("sell-pct-50")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("sell-confirm")).toBeEnabled({ timeout: 60_000 });
+  await page.getByTestId("sell-confirm").click();
+  await expect(page.getByTestId("trade-notice")).toContainText("Sold", { timeout: 120_000 });
+  await expect.poll(held, { timeout: 60_000 }).toBeLessThan(before * 0.6);
+  expect(await held()).toBeGreaterThan(before * 0.4);
+
   await page.getByTestId("sell-yes").click();
   await expect(page.getByTestId("sell-confirm")).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("sell-confirm").click();
   await expect(page.getByTestId("trade-notice")).toContainText("Sold", { timeout: 120_000 });
+  await expect(page.getByTestId("position")).toHaveCount(0, { timeout: 60_000 });
 });
