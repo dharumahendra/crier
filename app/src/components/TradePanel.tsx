@@ -161,7 +161,10 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
   const no = position?.noRaw ?? 0n;
   const winning = call.outcome === "yes" ? yes : call.outcome === "no" ? no : 0n;
   const ready = wallet.status === "ready" && !!wallet.publicKey;
-  const lowFunds = wallet.balances && amountNum > wallet.balances.usdc;
+  // A first trade opens two token accounts (~0.004 SOL); below this the fee cannot be paid.
+  const lowSol = !!wallet.balances && wallet.balances.sol < 0.0025;
+  const lowUsdc = !!wallet.balances && amountNum > wallet.balances.usdc;
+  const lowFunds = lowSol || lowUsdc;
 
   return (
     <section aria-label="Trade" className="rounded-3xl bg-white p-5 shadow-[0_18px_40px_-24px_rgb(27_23_64/0.45)] sm:p-6">
@@ -251,10 +254,23 @@ export function TradePanel({ call, now, onChanged }: { call: CallView; now: numb
               ? "Sending…"
               : !ready
                 ? "Setting up your wallet…"
-                : lowFunds
-                  ? "Not enough mUSDC"
-                  : `${side === "yes" ? "Back" : "Fade"} with ${amountNum > 0 ? amountNum : 0} mUSDC`}
+                : lowSol
+                  ? "Needs devnet SOL for the fee"
+                  : lowUsdc
+                    ? "Not enough mUSDC"
+                    : `${side === "yes" ? "Back" : "Fade"} with ${amountNum > 0 ? amountNum : 0} mUSDC`}
           </button>
+          {ready && lowFunds && (
+            <button
+              type="button"
+              data-testid="trade-topup"
+              disabled={wallet.status === "funding"}
+              onClick={() => void wallet.topUp()}
+              className="mt-2 w-full rounded-2xl bg-paper px-5 py-3 text-sm font-semibold text-ink hover:bg-paper-deep disabled:opacity-50"
+            >
+              {wallet.status === "funding" ? "Sending test funds…" : "Get devnet test funds"}
+            </button>
+          )}
         </>
       )}
 

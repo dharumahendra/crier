@@ -125,13 +125,28 @@ export function WalletChip() {
               <p className="mt-2 text-xs text-muted">Switch the wallet to devnet before trading.</p>
             </>
           ) : (
-            <button
-              type="button"
-              className="mt-3 w-full rounded-lg bg-paper px-3 py-2 text-left hover:bg-paper-deep"
-              onClick={() => void adapter.disconnect()}
-            >
-              Disconnect and use the test wallet
-            </button>
+            <>
+              <button
+                type="button"
+                data-testid="get-test-funds"
+                disabled={w.status === "funding"}
+                className="mt-3 w-full rounded-lg bg-paper px-3 py-2 text-left hover:bg-paper-deep disabled:opacity-50"
+                onClick={() => void w.topUp()}
+              >
+                {w.status === "funding" ? "Sending test funds…" : "Get devnet test funds (mUSDC and a little SOL)"}
+              </button>
+              <p className="mt-2 text-xs text-muted">
+                Trades are sent to Solana devnet. If your wallet warns that it cannot simulate, it is checking another
+                network; switch it to devnet.
+              </p>
+              <button
+                type="button"
+                className="mt-3 w-full rounded-lg bg-paper px-3 py-2 text-left hover:bg-paper-deep"
+                onClick={() => void adapter.disconnect()}
+              >
+                Disconnect and use the test wallet
+              </button>
+            </>
           )}
         </div>
       )}

@@ -4,7 +4,7 @@
  * popups), or a Wallet Standard wallet (Solflare, Phantom, Backpack) once the
  * user connects one. Trades go through `send`, call creation through `relay`.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-adapter-react";
 import {
   Connection,
@@ -72,17 +72,28 @@ function Inner({ children }: { children: ReactNode }) {
   // Keypair.publicKey returns a new object on every access: key effects on the address string.
   const address = (connected ?? burner?.publicKey)?.toBase58() ?? null;
   const publicKey = useMemo(() => (address ? new PublicKey(address) : null), [address]);
+  // Async balance/funding work may finish after the user switched wallets (e.g. a wallet
+  // app's browser auto-connects while the burner is still being funded). Only the
+  // current address may write state, or the UI shows another wallet's funds.
+  const current = useRef<string | null>(null);
+  current.current = address;
+  const isCurrent = (a: string | null) => a !== null && current.current === a;
 
   const refresh = useCallback(async () => {
-    if (publicKey) setBalances(await getBalances(connection, publicKey));
+    if (!publicKey) return;
+    const a = publicKey.toBase58();
+    const b = await getBalances(connection, publicKey);
+    if (isCurrent(a)) setBalances(b);
   }, [connection, publicKey]);
 
   const topUp = useCallback(
-    async (current: Balances | null) => {
+    async (before: Balances | null) => {
       if (!publicKey) return;
+      const a = publicKey.toBase58();
       setStatus("funding");
-      const r = await fundWallet(publicKey, current);
-      const b = r.sent.length ? await waitForBalances(connection, publicKey, current) : current;
+      const r = await fundWallet(publicKey, before);
+      const b = r.sent.length ? await waitForBalances(connection, publicKey, before) : before;
+      if (!isCurrent(a)) return;
       setBalances(b);
       const unusable = !b || b.sol === 0 || b.usdc === 0;
       setError(r.problems.length ? r.problems.join(" ") : null);
@@ -91,23 +102,33 @@ function Inner({ children }: { children: ReactNode }) {
     [connection, publicKey],
   );
 
-  // Burners fund themselves on first load; connected wallets keep their funds.
+  // Inside a wallet app's browser the wallet auto-connects a moment after load:
+  // give it that moment before funding a burner nobody will use.
+  const walletInstalled = adapter.wallets.some((w) => w.readyState === "Installed");
+
+  // Every wallet with low devnet funds is topped up on load: burners and connected
+  // wallets alike (the drip and faucet limit each wallet per day).
   useEffect(() => {
     if (!publicKey) return;
+    const a = publicKey.toBase58();
     let cancelled = false;
     (async () => {
       setStatus("loading");
+      setBalances(null);
+      setError(null);
+      if (kind === "burner" && walletInstalled) await new Promise((r) => setTimeout(r, 1500));
+      if (cancelled) return;
       let b: Balances | null = null;
       for (let i = 0; i < 3 && !b; i++) {
         b = await getBalances(connection, publicKey).catch(() => null);
         if (!b) await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
       }
-      if (cancelled) return;
+      if (cancelled || !isCurrent(a)) return;
       setBalances(b);
       if (!b) {
         setError("Could not reach Solana devnet. Reload the page in a moment.");
         setStatus("error");
-      } else if (kind === "burner" && (b.sol < LOW.sol || b.usdc < LOW.usdc)) {
+      } else if (b.sol < LOW.sol || b.usdc < LOW.usdc) {
         await topUp(b);
       } else {
         setStatus("ready");
@@ -116,7 +137,7 @@ function Inner({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [connection, publicKey, kind, topUp]);
+  }, [connection, publicKey, kind, topUp, walletInstalled]);
 
   // Tag the wallet type once per session so /stats can split burner and connected traders.
   useEffect(() => {
