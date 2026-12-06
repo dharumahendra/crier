@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useActiveWallet } from "./WalletContext";
 import { WalletOptions } from "./WalletOptions";
+import { walletIcon } from "./icons";
 import { Bolt, Close } from "@/components/ui";
 
 export const shortAddr = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
@@ -44,9 +45,9 @@ export function WalletChip({ landing = false, dark = false }: { tone?: string; l
           <>
             {w.kind === "burner" ? (
               <Bolt className="h-4 w-4 text-accent" />
-            ) : adapter.wallet?.adapter.icon ? (
+            ) : adapter.wallet ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={adapter.wallet.adapter.icon} alt="" className="h-4 w-4 rounded" />
+              <img src={walletIcon(adapter.wallet.adapter.name, adapter.wallet.adapter.icon)} alt="" className="h-5 w-5 rounded-[5px]" />
             ) : null}
             <span className="num font-medium" data-testid="wallet-usdc">
               {w.balances ? `${fmt(w.balances.usdc, 0)} mUSDC` : "–"}
@@ -142,9 +143,9 @@ function WalletSheet({ onClose }: { onClose: () => void }) {
         ) : (
           <section className="mt-5 rounded-[20px] bg-ink p-5 text-paper" aria-label="Connected wallet">
             <p className="flex items-center gap-2.5 text-[19px] font-semibold">
-              {adapter.wallet?.adapter.icon && (
+              {adapter.wallet && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={adapter.wallet.adapter.icon} alt="" className="h-6 w-6 rounded-md" />
+                <img src={walletIcon(adapter.wallet.adapter.name, adapter.wallet.adapter.icon)} alt="" className="h-7 w-7 rounded-lg" />
               )}
               {adapter.wallet?.adapter.name ?? "Your wallet"}
               <span className="ml-auto rounded-full bg-accent px-3 py-1 font-mono text-[11px] font-bold text-ink">CONNECTED</span>

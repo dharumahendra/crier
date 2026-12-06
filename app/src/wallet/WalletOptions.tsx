@@ -3,6 +3,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
 import { SITE_URL } from "@/lib/env";
 import { isMobileUA, walletOptions, type WalletOption } from "./options";
+import { walletIcon } from "./icons";
 
 const NOTE: Record<WalletOption["action"], string> = {
   connect: "Detected",
@@ -12,9 +13,10 @@ const NOTE: Record<WalletOption["action"], string> = {
 };
 
 function Mark({ o }: { o: WalletOption }) {
-  if (o.icon) {
+  const icon = walletIcon(o.name, o.icon);
+  if (icon) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={o.icon} alt="" className="h-10 w-10 rounded-[10px]" />;
+    return <img src={icon} alt="" className="h-10 w-10 rounded-[10px]" />;
   }
   return (
     <span aria-hidden className="grid h-10 w-10 place-items-center rounded-[10px] text-base font-bold text-white" style={{ background: o.color }}>
