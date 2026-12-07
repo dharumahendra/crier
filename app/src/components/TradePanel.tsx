@@ -21,7 +21,8 @@ import { getClients } from "@/lib/clients";
 import { explorerTx } from "@/lib/env";
 import { friendlyError, isSlippage } from "@/lib/txError";
 import { useActiveWallet } from "@/wallet/WalletContext";
-import { openWalletMenu } from "@/wallet/WalletOptions";
+import { SignerNote } from "@/wallet/SignerNote";
+import { pendingButtonLabel } from "@/wallet/state";
 import { useMarket, usePosition } from "./useMarket";
 import { mUsdc, pct, usd } from "./format";
 import { SELL_PORTIONS, sellPortion, type SellPortion } from "@/lib/portion";
@@ -408,15 +409,16 @@ export function TradePanel({ call, now, url, onChanged }: { call: CallView; now:
           >
             {busy === "buy"
               ? "Sending…"
-              : wallet.status === "error"
-                ? "Wallet unavailable"
-                : !ready
-                ? "Setting up your wallet…"
-                : lowSol
-                  ? "Needs devnet SOL for the fee"
-                  : lowUsdc
-                    ? "Not enough mUSDC"
-                    : `${side === "yes" ? "Back" : "Fade"} for ${money(amountNum > 0 ? amountNum : 0)}`}
+              : (pendingButtonLabel(wallet.signer) ??
+                (wallet.status === "error"
+                  ? "Wallet unavailable"
+                  : !ready
+                    ? "Setting up your wallet…"
+                    : lowSol
+                      ? "Needs devnet SOL for the fee"
+                      : lowUsdc
+                        ? "Not enough mUSDC"
+                        : `${side === "yes" ? "Back" : "Fade"} for ${money(amountNum > 0 ? amountNum : 0)}`))}
           </button>
           {ready && lowFunds && (
             <button
@@ -434,14 +436,7 @@ export function TradePanel({ call, now, url, onChanged }: { call: CallView; now:
               {wallet.error}
             </p>
           )}
-          {wallet.kind === "burner" && (
-            <p className="mt-3 text-center text-[13px] opacity-80" data-testid="wallet-hint">
-              Trading with the instant wallet in this browser.{" "}
-              <button type="button" data-testid="use-own-wallet" onClick={openWalletMenu} className="font-semibold underline underline-offset-2">
-                Use your own wallet
-              </button>
-            </p>
-          )}
+          <SignerNote className="mt-3" />
         </>
       )}
 

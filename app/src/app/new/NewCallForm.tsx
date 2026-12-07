@@ -18,6 +18,8 @@ import { getClients } from "@/lib/clients";
 import { confirmSignature } from "@/lib/confirm";
 import { friendlyError } from "@/lib/txError";
 import { useActiveWallet } from "@/wallet/WalletContext";
+import { SignerNote } from "@/wallet/SignerNote";
+import { pendingButtonLabel } from "@/wallet/state";
 import { useLivePrice, useNow } from "@/components/hooks";
 import { etDeadline, pct, shortAddr, usd } from "@/components/format";
 import { presetEnd, toLocalInput, type ExpiryPreset } from "@/components/expiry";
@@ -519,6 +521,7 @@ export function NewCallForm() {
           className="press flex w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 py-5 text-[18px] font-semibold text-ink hover:bg-accent-deep disabled:opacity-40"
         >
           {busy ??
+            pendingButtonLabel(wallet.signer) ??
             (wallet.status === "error" ? (
               "Wallet unavailable"
             ) : wallet.status !== "ready" ? (
@@ -544,6 +547,7 @@ export function NewCallForm() {
             </button>
           </div>
         )}
+        <SignerNote />
         <p className="text-center text-[13px] text-muted">You sign once. Limit: 5 calls/hour per wallet, 10 open at a time.</p>
       </aside>
     </form>

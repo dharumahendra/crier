@@ -25,7 +25,21 @@ export function WalletChip({ landing = false, dark = false }: { tone?: string; l
   }, []);
 
   const label =
-    w.status === "funding" ? "Getting test funds…" : w.status === "loading" || !w.publicKey ? "Connect wallet" : null;
+    w.signer.kind === "pending" ? (
+      <>
+        {adapter.wallet && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={walletIcon(adapter.wallet.adapter.name, adapter.wallet.adapter.icon)} alt="" className="h-5 w-5 rounded-[5px]" />
+        )}
+        <span className="font-medium" data-testid="wallet-pending">
+          {w.signer.connecting ? "Connecting…" : "Not connected"}
+        </span>
+      </>
+    ) : w.status === "funding" ? (
+      "Getting test funds…"
+    ) : w.status === "loading" || !w.publicKey ? (
+      "Connect wallet"
+    ) : null;
   const tone = dark
     ? "border-paper/35 text-paper hover:bg-paper/10"
     : landing
@@ -101,7 +115,35 @@ function WalletSheet({ onClose }: { onClose: () => void }) {
           <NetworkSwitch />
         </div>
 
-        {w.kind === "burner" ? (
+        {w.signer.kind === "pending" ? (
+          <section className="mt-5 rounded-[20px] bg-ink p-5 text-paper" aria-label="Connecting wallet" data-testid="wallet-connecting">
+            <p className="flex items-center gap-2.5 text-[19px] font-semibold">
+              {adapter.wallet && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={walletIcon(adapter.wallet.adapter.name, adapter.wallet.adapter.icon)} alt="" className="h-7 w-7 rounded-lg" />
+              )}
+              {w.signer.name}
+              <span className="ml-auto rounded-full border border-white/30 px-3 py-1 font-mono text-[11px] font-bold">
+                {w.signer.connecting ? "CONNECTING" : "NOT CONNECTED"}
+              </span>
+            </p>
+            <p className="mt-2 text-[15px] leading-snug text-paper/80">
+              {w.signer.connecting
+                ? `Approve the connection in the ${w.signer.name} popup. Nothing is signed until it connects.`
+                : `${w.signer.name} did not connect. Unlock it (and add a Solana account if it asks), then connect again.`}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!w.signer.connecting && (
+                <button type="button" onClick={w.retryConnect} className={`${small} bg-paper text-ink hover:bg-paper-deep`}>
+                  Connect {w.signer.name}
+                </button>
+              )}
+              <button type="button" onClick={w.switchToInstant} className={`${small} border border-white/25 text-paper hover:bg-white/10`}>
+                Use the instant wallet
+              </button>
+            </div>
+          </section>
+        ) : w.kind === "burner" ? (
           <section className="mt-5 rounded-[20px] bg-ink p-5 text-paper" aria-label="Instant wallet">
             <div className="flex items-center justify-between gap-3">
               <p className="flex items-center gap-2.5 text-[19px] font-semibold">
@@ -182,7 +224,7 @@ function WalletSheet({ onClose }: { onClose: () => void }) {
               >
                 {funding ? "Sending test funds…" : "Get devnet test funds"}
               </button>
-              <button type="button" onClick={() => void adapter.disconnect()} className={`${small} border border-white/25 text-paper hover:bg-white/10`}>
+              <button type="button" onClick={w.switchToInstant} className={`${small} border border-white/25 text-paper hover:bg-white/10`}>
                 Switch to the instant wallet
               </button>
             </div>

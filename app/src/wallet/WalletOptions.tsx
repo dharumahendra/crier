@@ -1,6 +1,7 @@
 "use client";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { WalletReadyState, type WalletName } from "@solana/wallet-adapter-base";
+import { WalletReadyState } from "@solana/wallet-adapter-base";
+import { useActiveWallet } from "./WalletContext";
 import { SITE_URL } from "@/lib/env";
 import { isMobileUA, walletOptions, type WalletOption } from "./options";
 import { walletIcon } from "./icons";
@@ -28,6 +29,7 @@ function Mark({ o }: { o: WalletOption }) {
 /** Every wallet a visitor can use: connect what is installed, install or open the rest. */
 export function WalletOptions({ onDone }: { onDone?: () => void }) {
   const adapter = useWallet();
+  const active = useActiveWallet();
   const mobile = typeof navigator !== "undefined" && isMobileUA(navigator.userAgent);
   const pageUrl = typeof window !== "undefined" ? window.location.href : SITE_URL;
   const options = walletOptions(
@@ -54,7 +56,7 @@ export function WalletOptions({ onDone }: { onDone?: () => void }) {
               type="button"
               className={row(i === firstConnect)}
               onClick={() => {
-                adapter.select(o.name as WalletName);
+                active.selectWallet(o.name);
                 onDone?.();
               }}
             >

@@ -27,12 +27,17 @@ import {
   resetBurner,
 } from "./burner";
 import { toast } from "@/components/Toast";
+import { WalletReadyState, type Adapter, type WalletError, type WalletName } from "@solana/wallet-adapter-base";
+import { connectErrorText, isConnectError, resolveSigner, type Signer } from "./state";
 
-export type WalletKind = "burner" | "connected";
+/** "pending": the visitor picked a wallet that is not connected (yet); nothing signs. */
+export type WalletKind = Signer["kind"];
 export type WalletStatus = "loading" | "funding" | "ready" | "error";
 
 export interface ActiveWallet {
   kind: WalletKind;
+  /** Who signs next, with the picked wallet's name. */
+  signer: Signer;
   publicKey: PublicKey | null;
   status: WalletStatus;
   error: string | null;
@@ -45,6 +50,12 @@ export interface ActiveWallet {
   signForRelay(ixs: TransactionInstruction[], relayer: PublicKey): Promise<string>;
   /** Manual top-up from a button: always asks the faucet and reports the result as a toast. */
   topUp(): Promise<void>;
+  /** Pick a wallet from the menu (switching wallets is not reported as a lost connection). */
+  selectWallet(name: string): void;
+  /** Ask the picked wallet to connect again. */
+  retryConnect(): void;
+  /** Drop the picked wallet and trade with the burner. */
+  switchToInstant(): void;
   burner: {
     exportKey(): string | null;
     importKey(secret: string): void;
@@ -71,9 +82,17 @@ function Inner({ children }: { children: ReactNode }) {
   useEffect(() => setBurner(loadOrCreateBurner()), []);
 
   const connected = adapter.connected && adapter.publicKey ? adapter.publicKey : null;
-  const kind: WalletKind = connected ? "connected" : "burner";
+  const picked = adapter.wallet;
+  const pickedName = picked?.adapter.name ?? null;
+  const pickedReady = picked?.readyState === WalletReadyState.Installed || picked?.readyState === WalletReadyState.Loadable;
+  const signer = useMemo(
+    () => resolveSigner({ selected: pickedName, selectedReady: pickedReady, connected: !!connected, connecting: adapter.connecting }),
+    [pickedName, pickedReady, connected, adapter.connecting],
+  );
+  const kind: WalletKind = signer.kind;
   // Keypair.publicKey returns a new object on every access: key effects on the address string.
-  const address = (connected ?? burner?.publicKey)?.toBase58() ?? null;
+  // A picked wallet that is not connected has no address: the burner must not stand in for it.
+  const address = kind === "pending" ? null : ((connected ?? burner?.publicKey)?.toBase58() ?? null);
   const publicKey = useMemo(() => (address ? new PublicKey(address) : null), [address]);
   // Async balance/funding work may finish after the user switched wallets (e.g. a wallet
   // app's browser auto-connects while the burner is still being funded). Only the
@@ -109,7 +128,7 @@ function Inner({ children }: { children: ReactNode }) {
       setBalances(b);
       setError(r.problems.length ? r.problems.join(" ") : null);
       // "ready" whenever balances are known: the panels then say what is missing and
-      // offer test funds, instead of a button stuck on "Setting up your wallet…".
+      // offer test funds, instead of a button stuck on "Setting up your walletâ€¦".
       setStatus(b ? "ready" : "error");
     },
     [connection, publicKey],
@@ -142,7 +161,13 @@ function Inner({ children }: { children: ReactNode }) {
   // Every wallet with low devnet funds is topped up once the visitor interacts:
   // burners and connected wallets alike (the drip and faucet limit each wallet per day).
   useEffect(() => {
-    if (!publicKey) return;
+    if (!publicKey) {
+      // Waiting on a picked wallet: show no balances and keep every action disabled.
+      setStatus("loading");
+      setBalances(null);
+      setError(null);
+      return;
+    }
     const a = publicKey.toBase58();
     let cancelled = false;
     (async () => {
@@ -186,8 +211,45 @@ function Inner({ children }: { children: ReactNode }) {
     }).catch(() => {});
   }, [address, kind, status]);
 
+  // A connected wallet that drops (locked, account switched, extension closed) is
+  // deselected by wallet-adapter; say so instead of quietly trading with the burner.
+  const lastConnected = useRef<string | null>(null);
+  const intentional = useRef(false);
+  useEffect(() => {
+    if (signer.kind === "connected") {
+      lastConnected.current = signer.name;
+      intentional.current = false;
+      return;
+    }
+    if (signer.kind !== "burner") return;
+    const was = lastConnected.current;
+    lastConnected.current = null;
+    if (!was) return;
+    if (intentional.current) {
+      intentional.current = false;
+      return;
+    }
+    toast("error", `${was} disconnected. Trades now use the instant wallet.`);
+  }, [signer]);
+
+  const selectWallet = useCallback(
+    (name: string) => {
+      intentional.current = true;
+      adapter.select(name as WalletName);
+    },
+    [adapter],
+  );
+  const retryConnect = useCallback(() => {
+    adapter.connect().catch(() => {}); // reported through WalletProvider onError
+  }, [adapter]);
+  const switchToInstant = useCallback(() => {
+    intentional.current = true;
+    adapter.select(null);
+  }, [adapter]);
+
   const sign = useCallback(
     async (tx: Transaction): Promise<Transaction> => {
+      if (signer.kind === "pending") throw new Error(`Connect ${signer.name} first, or switch to the instant wallet.`);
       if (kind === "connected") {
         if (!adapter.signTransaction) throw new Error("This wallet cannot sign transactions.");
         return adapter.signTransaction(tx);
@@ -196,7 +258,7 @@ function Inner({ children }: { children: ReactNode }) {
       tx.partialSign(burner);
       return tx;
     },
-    [kind, adapter, burner],
+    [signer, kind, adapter, burner],
   );
 
   const send = useCallback(
@@ -239,6 +301,7 @@ function Inner({ children }: { children: ReactNode }) {
 
   const value: ActiveWallet = {
     kind,
+    signer,
     publicKey,
     status,
     error,
@@ -248,6 +311,9 @@ function Inner({ children }: { children: ReactNode }) {
     send,
     signForRelay,
     topUp: () => topUp(balances, true),
+    selectWallet,
+    retryConnect,
+    switchToInstant,
     burner: {
       exportKey: exportBurner,
       importKey: (s) => setBurner(importBurner(s)),
@@ -257,11 +323,18 @@ function Inner({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+// Without onError, wallet-adapter only logs a failed connect and deselects the wallet,
+// so the visitor kept trading with the burner while believing their wallet was in use.
+function onWalletError(error: WalletError, adapter?: Adapter) {
+  if (isConnectError(error)) toast("error", connectErrorText(adapter?.name ?? "Your wallet", error));
+  else console.error(error, adapter);
+}
+
 export function WalletRoot({ children }: { children: ReactNode }) {
   // Empty adapter list: Wallet Standard wallets (Solflare, Phantom, Backpack) are auto-detected.
   return (
     <ConnectionProvider endpoint={RPC_URL} config={{ commitment: "confirmed", wsEndpoint: WS_URL }}>
-      <WalletProvider wallets={[]} autoConnect>
+      <WalletProvider wallets={[]} autoConnect onError={onWalletError}>
         <Inner>{children}</Inner>
       </WalletProvider>
     </ConnectionProvider>
