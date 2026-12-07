@@ -10,6 +10,7 @@ import { friendlyError } from "@/lib/txError";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { usePortfolio } from "@/components/usePortfolio";
 import { fmtPnl, pnlTone, usePnl } from "@/components/usePnl";
+import { TelegramLink } from "@/components/TelegramLink";
 import { useNow } from "@/components/hooks";
 import { hms } from "@/components/format";
 import { SideChip } from "@/components/Social";
@@ -236,6 +237,7 @@ export function PortfolioClient() {
               {totals && totals.claimable > 0 ? `Claim all ${totals.claimable}` : "Nothing to claim"}
             </button>
             <p className="mt-4 text-[13px] text-paper/60">Values are marked at the current odds, before the 2% sell fee. Settled wins pay 1 mUSDC per token.</p>
+            <TelegramLink />
             <Link href={`/u/${owner}`} className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-[15px] hover:text-accent">
               Your calls and fees <span aria-hidden>→</span>
             </Link>

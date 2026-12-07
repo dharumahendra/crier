@@ -19,3 +19,4 @@ export * from "./score";
 export * from "./portfolio";
 export * from "./signedAction";
 export * from "./cost";
+export * from "./kv";

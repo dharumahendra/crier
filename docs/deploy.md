@@ -28,6 +28,14 @@ The value of each `*_SECRET_KEY` is the JSON byte array from the keypair file: `
 2. Environment variables: `keeper/.env.example`. `PORT` is set by Railway and enables `GET /` health (`watching`, `resolved`, `lastScan`).
 3. One instance is enough. A second instance is safe: a lost resolve race fails in preflight and costs nothing (TC-K03).
 
+## Notifier on Railway (Telegram alerts)
+
+1. Create a bot with @BotFather (its own bot, not the keeper's alert bot).
+2. New service `@crier/notifier` from the same repo, root directory = repo root. **Start command:** `pnpm --filter @crier/notifier start`, `RAILPACK_BUILD_CMD=true`. Watch paths: `/notifier/**`, `/packages/core/**`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/railpack.json`.
+3. Variables: `notifier/.env.example`: `TELEGRAM_BOT_TOKEN`, the **same** `UPSTASH_REDIS_REST_URL`/`TOKEN` as Vercel (links and follows live there), `RPC_URL`, `SITE_URL`. No Solana keys.
+4. On Vercel set `TELEGRAM_BOT_USERNAME` (without `@`): the portfolio then shows "Notify me on Telegram".
+5. Run exactly one instance: Telegram allows one `getUpdates` poller per bot.
+
 ## Current setup (2026-12-06)
 
 - **App on Vercel:** https://crier-sol.vercel.app (project `app`, root directory `app`). Production env: `NEXT_PUBLIC_SITE_URL`, `RPC_URL` (Helius devnet), `RPC_FALLBACK_URLS`, `RELAYER_SECRET_KEY`, `DRIP_SECRET_KEY`. Rate limits and daily budgets are shared across instances through Upstash Redis (`UPSTASH_REDIS_REST_URL`/`TOKEN`, free plan).
