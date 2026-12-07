@@ -6,6 +6,7 @@ import { yesPrice } from "@crier/core";
 import { PriceChart } from "@/components/PriceChart";
 import { ShareBar } from "@/components/ShareBar";
 import { TradePanel } from "@/components/TradePanel";
+import { RecentTrades } from "@/components/TradeTape";
 import { useLivePrice, useNow, usePhoenix, useSnapshot } from "@/components/hooks";
 import { useMarket } from "@/components/useMarket";
 import { ago, deadline, etDeadline, hms, pct, record, shortAddr, usd } from "@/components/format";
@@ -183,6 +184,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
           </aside>
 
           <div className="space-y-6 lg:col-start-1 lg:row-start-3">
+            <RecentTrades market={call.market} />
             <ShareBar call={call} url={url} />
             <details className="group max-w-3xl border-t border-ink/20 pt-4">
               <summary className="flex cursor-pointer items-center justify-between text-[17px] font-semibold">

@@ -8,6 +8,7 @@ import { useLivePrice, useNow, useSnapshot } from "@/components/hooks";
 import { hms, usd } from "@/components/format";
 import { ArrowRight, Asterisk, Kicker, Megaphone, Star } from "@/components/ui";
 import { useActiveWallet } from "@/wallet/WalletContext";
+import { TradeTape } from "@/components/TradeTape";
 
 type Filter = "all" | "SOL" | "BTC" | "soon" | "settled";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -410,6 +411,7 @@ export default function Home() {
       </section>
 
       <Marquee />
+      <TradeTape />
 
       {/* (02) How a call lives */}
       <section id="how" className="scroll-mt-24 bg-ink text-paper">

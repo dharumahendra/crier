@@ -6,6 +6,7 @@ import { getSnapshot, withRpc } from "./chain";
 import { getStore } from "./limits";
 import { buildLedger, type Ledger } from "@/lib/ledger";
 import { HOUSE_CALLER } from "@/lib/env";
+import { buildTape, type TapeItem } from "@/lib/tape";
 
 /** Wallets run by the Crier team (house caller, test runs). Comma-separated in BUILDER_WALLETS. */
 export const BUILDER_WALLETS = new Set(
@@ -35,6 +36,47 @@ async function refreshTrades(markets: string[]): Promise<Trade[]> {
   }
   const set = new Set(markets);
   return [...parsed.values()].flat().filter((t) => set.has(t.market));
+}
+
+/** Newest trades of the given markets only (few signatures each), sharing the parse cache. */
+async function recentTrades(markets: string[], perMarket: number, budget: number): Promise<Trade[]> {
+  const out: Trade[] = [];
+  for (const m of markets) {
+    const sigs = await withRpc((c) => c.getSignaturesForAddress(new PublicKey(m), { limit: perMarket })).catch(() => []);
+    for (const s of sigs) {
+      if (!parsed.has(s.signature)) {
+        if (s.err) parsed.set(s.signature, []);
+        else if (budget-- > 0) {
+          const tx = await withRpc((c) =>
+            c.getTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }),
+          ).catch(() => undefined);
+          if (tx !== undefined) parsed.set(s.signature, parseTrades(s.signature, tx));
+        }
+      }
+      out.push(...(parsed.get(s.signature) ?? []));
+    }
+  }
+  return out;
+}
+
+export interface TapeDto {
+  items: TapeItem[];
+  /** Trades seen in the last 24 h (the tape hides itself below MIN_TAPE_TRADES). */
+  lastDay: number;
+}
+
+/** A2: recent trades for the tape; all calls active in the last day, or one market. Cached 10 s. */
+export function getTape(market?: string): Promise<TapeDto> {
+  return cached(`tape:${market ?? "all"}`, 10_000, async () => {
+    const snap = await getSnapshot();
+    const now = Math.floor(Date.now() / 1000);
+    const markets = market
+      ? snap.calls.filter((c) => c.market === market).map((c) => c.market)
+      : snap.calls.filter((c) => c.endTs > now - 86_400).map((c) => c.market);
+    const trades = await recentTrades(markets, market ? 25 : 10, 40);
+    const items = buildTape(trades, snap.calls, BUILDER_WALLETS, market ? 8 : 20);
+    return { items, lastDay: trades.filter((t) => t.blockTime !== null && t.blockTime > now - 86_400).length };
+  });
 }
 
 export type WalletKind = "burner" | "connected";

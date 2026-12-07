@@ -145,6 +145,12 @@ body {
   animation: crier-marquee 28s linear infinite;
 }
 
+/* Trade tape: stops while hovered or focused so a row can be read and clicked. */
+.tape:hover .marquee-track,
+.tape:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+
 @keyframes crier-spin {
   to { transform: rotate(360deg); }
 }
