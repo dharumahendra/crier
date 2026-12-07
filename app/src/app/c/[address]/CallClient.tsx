@@ -13,6 +13,8 @@ import { useMarket } from "@/components/useMarket";
 import { ago, deadline, etDeadline, hms, pct, record, shortAddr, usd } from "@/components/format";
 import { Star } from "@/components/ui";
 import { HOUSE_CALLER } from "@/lib/env";
+import { BackYourCall, CallerStakeBadge, useCallerStake } from "@/components/CallerStake";
+import { useActiveWallet } from "@/wallet/WalletContext";
 
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
 
@@ -82,6 +84,10 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
   const shown = { ...call, phase };
   const name = call.caller === HOUSE_CALLER ? "Crier house" : shortAddr(call.caller);
   const social = useSocial(call.address);
+  const wallet = useActiveWallet();
+  const isCaller = wallet.publicKey?.toBase58() === call.caller;
+  const { stake, reload: reloadStake } = useCallerStake(call, isCaller ? 10_000 : 30_000);
+  const [preset, setPreset] = useState<{ side: "yes"; amount: number; at: number } | undefined>();
 
   const status =
     phase === "live"
@@ -131,6 +137,9 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
               {caller && caller.callsWon + caller.callsLost > 0 && <span className="text-muted"> ({record(caller.callsWon, caller.callsLost)})</span>} when{" "}
               {call.asset} was {usd(call.createdPrice)}
             </p>
+            <div className="mt-4">
+              <CallerStakeBadge stake={stake} />
+            </div>
             <ThesisQuote thesis={social.data?.thesis ?? null} callerName={name} />
           </header>
 
@@ -181,8 +190,20 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
           </div>
 
           <aside className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
-            <div className="lg:sticky lg:top-28">
-              <TradePanel call={shown} now={now} url={url} onChanged={reload} />
+            <div className="space-y-4 lg:sticky lg:top-28">
+              {isCaller && phase === "live" && stake?.side === "none" && (
+                <BackYourCall onBack={() => setPreset({ side: "yes", amount: 10, at: Date.now() })} />
+              )}
+              <TradePanel
+                call={shown}
+                now={now}
+                url={url}
+                preset={preset}
+                onChanged={() => {
+                  reload();
+                  void reloadStake();
+                }}
+              />
             </div>
           </aside>
 

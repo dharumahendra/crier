@@ -97,6 +97,16 @@ test("B4 thesis on a new call, and a take", async ({ page }, info) => {
   await expect(page.getByTestId("thesis-quote")).toContainText(why, { timeout: 60_000 });
   await expect(page.getByTestId("thesis-quote")).toContainText("matches the on-chain hash");
 
+  // B1 stage 1: the caller is asked to back their own call; the badge reads their YES from chain.
+  await expect(page.getByTestId("caller-stake")).toContainText("no position", { timeout: 30_000 });
+  await page.getByTestId("back-your-call").getByRole("button").click();
+  await expect(page.getByTestId("trade-submit")).toContainText("$10", { timeout: 30_000 });
+  await expect(page.getByTestId("trade-submit")).toBeEnabled({ timeout: 60_000 });
+  await page.getByTestId("trade-submit").click();
+  await expect(page.getByTestId("trade-notice")).toContainText("Backed", { timeout: 120_000 });
+  await expect(page.getByTestId("caller-stake")).toContainText(/Caller holds [\d.,]+ YES/, { timeout: 30_000 });
+  await expect(page.getByTestId("back-your-call")).toHaveCount(0);
+
   const take = `E2E take ${Date.now()}`;
   await page.getByTestId("take-input").fill(take);
   await page.getByTestId("take-post").click();

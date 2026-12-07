@@ -75,13 +75,32 @@ const sinceExpiry = (endTs: number, now: number) => {
   return s >= 3600 ? `${Math.floor(s / 3600)}h ${p(Math.floor((s % 3600) / 60))}m` : `${p(Math.floor(s / 60))}:${p(s % 60)}`;
 };
 
-export function TradePanel({ call, now, url, onChanged }: { call: CallView; now: number; url: string; onChanged?: () => void }) {
+export function TradePanel({
+  call,
+  now,
+  url,
+  onChanged,
+  preset,
+}: {
+  call: CallView;
+  now: number;
+  url: string;
+  onChanged?: () => void;
+  /** Prefill side and amount from outside (B1 "Back your own call"); a new `at` applies it again. */
+  preset?: { side: Side; amount: number; at: number };
+}) {
   const wallet = useActiveWallet();
   const { market, reload: reloadMarket } = useMarket(call.market);
   const { position, reload: reloadPosition } = usePosition(market);
   const [side, setSide] = useState<Side>("yes");
   const [amount, setAmount] = useState("5");
   const [custom, setCustom] = useState(false);
+  useEffect(() => {
+    if (!preset) return;
+    setSide(preset.side);
+    setAmount(String(preset.amount));
+    setCustom(!PRESETS.includes(preset.amount));
+  }, [preset]);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [shake, setShake] = useState(0);
