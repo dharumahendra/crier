@@ -1,4 +1,5 @@
 "use client";
+import { HedgeHint } from "./HedgeHint";
 import { useEffect, useState } from "react";
 import { FEEDS, type CallView } from "@crier/core";
 
@@ -77,7 +78,8 @@ export function ShareBar({ call, url }: { call: CallView; url: string }) {
         </button>
       )}
       {phoenixOpen && symbol && (
-        <div role="alert" className="drop-in mt-2 w-full rounded-2xl border border-fade bg-fade/20 p-4 text-ink" data-testid="phoenix-warning">
+        <div role="alert" className="drop-in mt-2 w-full rounded-2xl border border-fade bg-fade/20 p-4 text-ink" data-testid="phoenix-warning">          <HedgeHint call={call} />
+
           {phoenix && (
             <p className="mb-2 font-semibold" data-testid="phoenix-stats">
               {call.asset} perps on Phoenix: {phoenix.openInterest.toLocaleString("en-US", { maximumFractionDigits: 0 })} {call.asset}{" "}

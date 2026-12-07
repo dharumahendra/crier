@@ -110,6 +110,11 @@ test("B4 thesis on a new call, and a take", async ({ page }, info) => {
   await expect(page.getByTestId("caller-stake")).toContainText(/Caller holds [\d.,]+ YES/, { timeout: 30_000 });
   await expect(page.getByTestId("back-your-call")).toHaveCount(0);
 
+  // D4: holding YES on an "above" call, the Phoenix panel suggests a short of the right asset.
+  await page.getByTestId("phoenix-follow").click();
+  await expect(page.getByTestId("hedge-hint")).toContainText(/Short [\d.]+ SOL/, { timeout: 60_000 });
+  await page.getByTestId("phoenix-follow").click();
+
   const take = `E2E take ${Date.now()}`;
   await page.getByTestId("take-input").fill(take);
   await page.getByTestId("take-post").click();
