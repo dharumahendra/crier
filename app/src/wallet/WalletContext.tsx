@@ -30,6 +30,8 @@ import { toast } from "@/components/Toast";
 import { WalletReadyState, type Adapter, type WalletError, type WalletName } from "@solana/wallet-adapter-base";
 import { connectErrorText, isConnectError, resolveSigner, type Signer } from "./state";
 import { signOnDevnet, type AdapterLike } from "./devnetSign";
+import bs58 from "bs58";
+import { signDetachedBase58 } from "@crier/core";
 
 /** "pending": the visitor picked a wallet that is not connected (yet); nothing signs. */
 export type WalletKind = Signer["kind"];
@@ -47,6 +49,8 @@ export interface ActiveWallet {
   refresh(): Promise<void>;
   /** Sign with the active wallet, pay the fee, send and confirm. */
   send(ixs: TransactionInstruction[], opts?: { onSigned?: () => void }): Promise<string>;
+  /** Sign a text message (no transaction); returns the base58 signature. The burner signs without a prompt. */
+  signMessage(message: string): Promise<string>;
   /** Relayer presigns (fee payer), then the active wallet signs; returns base64. */
   signForRelay(ixs: TransactionInstruction[], relayer: PublicKey): Promise<string>;
   /** Manual top-up from a button: always asks the faucet and reports the result as a toast. */
@@ -304,8 +308,22 @@ function Inner({ children }: { children: ReactNode }) {
     [connection, publicKey, sign],
   );
 
+  const signMessage = useCallback(
+    async (message: string): Promise<string> => {
+      if (signer.kind === "pending") throw new Error(`Connect ${signer.name} first, or switch to the instant wallet.`);
+      if (kind === "connected") {
+        if (!adapter.signMessage) throw new Error("This wallet cannot sign messages.");
+        return bs58.encode(await adapter.signMessage(new TextEncoder().encode(message)));
+      }
+      if (!burner) throw new Error("Wallet is still loading.");
+      return signDetachedBase58(message, burner.secretKey);
+    },
+    [signer, kind, adapter, burner],
+  );
+
   const value: ActiveWallet = {
     kind,
+    signMessage,
     signer,
     publicKey,
     status,

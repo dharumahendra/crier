@@ -17,3 +17,4 @@ export * from "./activity";
 export * from "./lp";
 export * from "./score";
 export * from "./portfolio";
+export * from "./signedAction";
