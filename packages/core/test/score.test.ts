@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callerScore, MIN_SETTLED_FOR_SCORE } from "../src/score";
+import { callerScore, formatEdge, MIN_SETTLED_FOR_SCORE } from "../src/score";
 import type { CallView } from "../src/views";
 
 let n = 0;
@@ -27,6 +27,16 @@ function call(p: Partial<CallView>): CallView {
     ...p,
   };
 }
+
+describe("formatEdge", () => {
+  it("signs whole points and never shows -0", () => {
+    expect(formatEdge(18.4)).toBe("+18");
+    expect(formatEdge(-9.6)).toBe("−10");
+    expect(formatEdge(-0.3)).toBe("0");
+    expect(formatEdge(0.4)).toBe("0");
+    expect(formatEdge(null)).toBe("–");
+  });
+});
 
 describe("callerScore", () => {
   it("is empty for a caller without settled calls", () => {

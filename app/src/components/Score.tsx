@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { MIN_SETTLED_FOR_SCORE, type CallerScore } from "@crier/core";
+import { formatEdge, MIN_SETTLED_FOR_SCORE, type CallerScore } from "@crier/core";
 
 export const EDGE_HELP = "How much more often this caller is right than the market expected when each call opened.";
 export const CONTRARIAN_HELP = "Calls that hit even though the market gave them under 50% when they opened.";
 const NEEDS = `Needs ${MIN_SETTLED_FOR_SCORE} settled calls`;
 
-export const fmtEdge = (pts: number | null) => (pts === null ? "–" : `${pts >= 0 ? "+" : "−"}${Math.abs(Math.round(pts))} pts`);
+export const fmtEdge = (pts: number | null) => (pts === null ? "–" : `${formatEdge(pts)} pts`);
 export const fmtHit = (rate: number | null) => (rate === null ? "–" : `${Math.round(rate * 100)}%`);
 
 /** "75% hit · +18 pts edge · 4 contrarian" */

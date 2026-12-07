@@ -4,44 +4,11 @@ import { fetchCallView, formatUsd } from "@crier/core";
 import { getSnapshot, withRpc } from "@/lib/server/chain";
 import { HOUSE_CALLER, SITE_URL } from "@/lib/env";
 import { etDeadline } from "@/components/format";
-import { CRIER_MARK_PATH } from "@/components/ui";
+import { ACCENT, FADE, INK, Mark, OG_SIZE, ogFonts, PAPER } from "@/lib/og";
 
-export const size = { width: 1200, height: 630 };
+export const size = OG_SIZE;
 export const contentType = "image/png";
 export const alt = "A price call on Crier";
-
-const INK = "#000000";
-const PAPER = "#F2EEE6";
-const ACCENT = "#FF6000";
-const FADE = "#FFA559";
-
-const fonts = new Map<string, Promise<ArrayBuffer | null>>();
-/** A static TTF from Google Fonts (old user agent gets truetype); null if unreachable. */
-function googleFont(family: string, weight: number): Promise<ArrayBuffer | null> {
-  const key = `${family}:${weight}`;
-  if (!fonts.has(key))
-    fonts.set(
-      key,
-      (async () => {
-        try {
-          const css = await (
-            await fetch(`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, "+")}:wght@${weight}`, {
-              headers: { "user-agent": "Mozilla/4.0" },
-              cache: "force-cache",
-            })
-          ).text();
-          const url = css.match(/src: url\(([^)]+)\) format\('(?:truetype|opentype)'\)/)?.[1];
-          if (!url) throw new Error("no truetype url");
-          return await (await fetch(url, { cache: "force-cache" })).arrayBuffer();
-        } catch (e) {
-          console.error(`og font ${key}:`, e);
-          fonts.delete(key); // retry on the next render
-          return null;
-        }
-      })(),
-    );
-  return fonts.get(key)!;
-}
 
 const endsIn = (endTs: number) => {
   const left = endTs - Math.floor(Date.now() / 1000);
@@ -52,27 +19,13 @@ const endsIn = (endTs: number) => {
   return `ENDS IN ${d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`}`;
 };
 
-function Mark({ color }: { color: string }) {
-  return (
-    <svg width="44" height="44" viewBox="0 0 192 192">
-      <path d={CRIER_MARK_PATH} fill={color} />
-    </svg>
-  );
-}
-
 export default async function Image({ params }: { params: Promise<{ address: string }> }) {
   const { address } = await params;
   const snap = await getSnapshot().catch(() => null);
   let call = snap?.calls.find((c) => c.address === address) ?? null;
   if (!call) call = (await withRpc((c) => fetchCallView(c, new PublicKey(address))).catch(() => null))?.call ?? null;
   const rec = call ? snap?.callers[call.caller] : undefined;
-  const [display, mono, monoBold] = await Promise.all([
-    googleFont("Inter Tight", 900),
-    googleFont("JetBrains Mono", 400),
-    googleFont("JetBrains Mono", 700),
-  ]);
-  const D = display ? "Display" : "sans-serif";
-  const M = mono ? "Mono" : "monospace";
+  const { D, M, fonts } = await ogFonts();
 
   const resolved = call?.phase === "resolved" && !call.adminResolved;
   const hit = resolved && call?.outcome === "yes";
@@ -147,14 +100,6 @@ export default async function Image({ params }: { params: Promise<{ address: str
         )}
       </div>
     ),
-    {
-      ...size,
-      // An empty list would replace the built-in font, so pass undefined when nothing loaded.
-      fonts: display || mono ? [
-        ...(display ? [{ name: "Display", data: display, weight: 900 as const, style: "normal" as const }] : []),
-        ...(mono ? [{ name: "Mono", data: mono, weight: 400 as const, style: "normal" as const }] : []),
-        ...(monoBold ? [{ name: "Mono", data: monoBold, weight: 700 as const, style: "normal" as const }] : []),
-      ] : undefined,
-    },
+    { ...size, fonts },
   );
 }

@@ -28,6 +28,13 @@ export interface CallerScore {
   recent: RecentResult[];
 }
 
+/** "+18", "−10", "0" (never "−0"), "–" when hidden. */
+export function formatEdge(pts: number | null): string {
+  if (pts === null) return "–";
+  const r = Math.round(pts);
+  return r > 0 ? `+${r}` : r < 0 ? `−${-r}` : "0";
+}
+
 export function callerScore(caller: string, calls: CallView[]): CallerScore {
   const mine = calls.filter((c) => c.caller === caller && !c.adminResolved);
   const settled = mine.filter((c) => c.phase === "resolved" && c.outcome !== "pending");

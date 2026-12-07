@@ -26,6 +26,7 @@ import { useNow, useSnapshot } from "@/components/hooks";
 import { shortAddr } from "@/components/format";
 import { ArrowRight, Kicker, Star } from "@/components/ui";
 import { ScorePills } from "@/components/Score";
+import { RecordShare } from "@/components/RecordShare";
 
 type Tab = "open" | "settled" | "stale";
 const n2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -194,6 +195,9 @@ export function ProfileClient({
           </p>
           <div className="mt-4">
             <ScorePills score={score} />
+          </div>
+          <div className="mt-5">
+            <RecordShare caller={caller} score={score} mine={isMe} />
           </div>
         </div>
 
