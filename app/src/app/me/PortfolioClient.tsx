@@ -5,7 +5,8 @@ import Link from "next/link";
 import { PublicKey } from "@solana/web3.js";
 import { buildSettleIxs, decodeMarket, type PortfolioPosition } from "@crier/core";
 import { getClients } from "@/lib/clients";
-import { explorerTx } from "@/lib/env";
+import { explorerTx, G2_ENABLED } from "@/lib/env";
+import { CopyVaultList } from "@/components/CopyVaultList";
 import { friendlyError } from "@/lib/txError";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { usePortfolio } from "@/components/usePortfolio";
@@ -238,6 +239,7 @@ export function PortfolioClient() {
             </button>
             <p className="mt-4 text-[13px] text-paper/60">Values are marked at the current odds, before the 2% sell fee. Settled wins pay 1 mUSDC per token.</p>
             <TelegramLink />
+            {G2_ENABLED && <CopyVaultList />}
             <Link href={`/u/${owner}`} className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-[15px] hover:text-accent">
               Your calls and fees <span aria-hidden>→</span>
             </Link>

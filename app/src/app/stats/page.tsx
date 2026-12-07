@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getStats } from "@/lib/server/activity";
-import { explorerAddress, explorerTx } from "@/lib/env";
+import { getCommunity } from "@/lib/server/community";
+import { explorerAddress, explorerTx, G2_ENABLED } from "@/lib/env";
 import type { LedgerRow, Origin } from "@/lib/ledger";
 import { CRIER_PROGRAM_ID, PM_AMM_PROGRAM_ID } from "@crier/core";
 
@@ -49,7 +50,7 @@ function Figure({ label, value, sub, testId }: { label: string; value: string; s
 }
 
 export default async function StatsPage() {
-  const s = await getStats().catch(() => null);
+  const [s, community] = await Promise.all([getStats().catch(() => null), getCommunity().catch(() => null)]);
   if (!s)
     return (
       <div className="wrap py-20">
@@ -115,6 +116,13 @@ export default async function StatsPage() {
           <p className="mt-4 font-mono text-[13px] text-paper/60" data-testid="stat-calls">
             {n(s.calls.total)} calls by {n(s.calls.callers)} callers / {n(s.calls.open)} open / {n(s.calls.settled)} settled
           </p>
+          {community && (
+            <p className="mt-1.5 font-mono text-[13px] text-paper/60" data-testid="stat-community">
+              {n(community.follows)} follows of {n(community.followedCallers)} callers / {n(community.telegramWallets)} wallets on Telegram alerts
+              {G2_ENABLED &&
+                ` / ${n(community.copyVaults)} copy vaults (${n(community.copiesExecuted)} copies) / ${n(community.stakesOpen)} stakes locking ${n(community.stakedUsdc, 2)} mUSDC`}
+            </p>
+          )}
 
           <div className="mt-12 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <section className="rounded-[28px] bg-char p-6 sm:p-8" aria-label="Daily volume">
