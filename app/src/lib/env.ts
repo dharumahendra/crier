@@ -18,3 +18,6 @@ export const explorerAddress = (a: string) => `https://explorer.solana.com/addre
 
 /** The keeper's address: its calls are labelled House. */
 export const HOUSE_CALLER = process.env.NEXT_PUBLIC_HOUSE_CALLER ?? "6tvCZY9cmf8LcthyNegoi3LfTKF9TDL2Sn5TaMxaoT3b";
+
+/** G2 (caller stake, copy-back vaults) needs the upgraded program; off until it is deployed. */
+export const G2_ENABLED = process.env.NEXT_PUBLIC_G2 === "1";

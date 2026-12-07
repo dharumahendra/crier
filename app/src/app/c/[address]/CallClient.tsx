@@ -12,8 +12,9 @@ import { useLivePrice, useNow, usePhoenix, useSnapshot } from "@/components/hook
 import { useMarket } from "@/components/useMarket";
 import { ago, deadline, etDeadline, hms, pct, record, shortAddr, usd } from "@/components/format";
 import { Star } from "@/components/ui";
-import { HOUSE_CALLER } from "@/lib/env";
+import { G2_ENABLED, HOUSE_CALLER } from "@/lib/env";
 import { BackYourCall, CallerStakeBadge, useCallerStake } from "@/components/CallerStake";
+import { StakeBadge, StakeYourCall, useStake } from "@/components/CallStake";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { LadderStrip } from "@/components/LadderStrip";
 
@@ -89,6 +90,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
   const isCaller = wallet.publicKey?.toBase58() === call.caller;
   const { stake, reload: reloadStake } = useCallerStake(call, isCaller ? 10_000 : 30_000);
   const [preset, setPreset] = useState<{ side: "yes"; amount: number; at: number } | undefined>();
+  const { stake: locked, reload: reloadLocked } = useStake(call.address, G2_ENABLED ? (isCaller ? 10_000 : 30_000) : 0);
 
   const status =
     phase === "live"
@@ -138,8 +140,9 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
               {caller && caller.callsWon + caller.callsLost > 0 && <span className="text-muted"> ({record(caller.callsWon, caller.callsLost)})</span>} when{" "}
               {call.asset} was {usd(call.createdPrice)}
             </p>
-            <div className="mt-4">
+            <div className="mt-4 flex flex-wrap gap-2">
               <CallerStakeBadge stake={stake} />
+              {G2_ENABLED && <StakeBadge call={call} stake={locked} />}
             </div>
             <ThesisQuote thesis={social.data?.thesis ?? null} callerName={name} />
             <LadderStrip call={call} calls={data?.calls ?? []} />
@@ -196,6 +199,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
               {isCaller && phase === "live" && stake?.side === "none" && (
                 <BackYourCall onBack={() => setPreset({ side: "yes", amount: 10, at: Date.now() })} />
               )}
+              {G2_ENABLED && isCaller && <StakeYourCall call={call} now={now} stake={locked} onDone={() => void reloadLocked()} />}
               <TradePanel
                 call={shown}
                 now={now}

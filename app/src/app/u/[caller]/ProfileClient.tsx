@@ -19,7 +19,8 @@ import {
 } from "@crier/core";
 import { getClients } from "@/lib/clients";
 import { friendlyError } from "@/lib/txError";
-import { explorerAddress, explorerTx, HOUSE_CALLER } from "@/lib/env";
+import { explorerAddress, explorerTx, G2_ENABLED, HOUSE_CALLER } from "@/lib/env";
+import { CopyPanel } from "@/components/CopyPanel";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { CallRow } from "@/components/CallRow";
 import { useNow, useSnapshot } from "@/components/hooks";
@@ -203,6 +204,7 @@ export function ProfileClient({
           <div className="mt-5">
             <RecordShare caller={caller} score={score} mine={isMe} />
           </div>
+          {G2_ENABLED && <CopyPanel caller={caller} callerName={name} />}
         </div>
 
         <section className="rounded-[28px] bg-ink p-6 text-paper sm:p-8" aria-label="Caller vault">
