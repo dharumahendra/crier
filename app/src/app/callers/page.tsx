@@ -6,6 +6,7 @@ import { getSnapshot, withRpc } from "@/lib/server/chain";
 import { cached } from "@/lib/server/cache";
 import { HOUSE_CALLER } from "@/lib/env";
 import { ArrowRight, ArrowUpRight, Kicker } from "@/components/ui";
+import { AutoRefresh } from "@/components/AutoRefresh";
 
 export const metadata: Metadata = { title: "Callers" };
 export const dynamic = "force-dynamic";
@@ -17,7 +18,8 @@ export default async function CallersPage() {
   if (!snap)
     return (
       <div className="wrap py-20">
-        <p className="text-rust">Could not read devnet right now. Reload in a minute.</p>
+        <AutoRefresh intervalMs={15_000} />
+        <p className="text-rust">Could not read devnet right now. Retrying…</p>
       </div>
     );
   const callers = Object.values(snap.callers);
@@ -33,6 +35,7 @@ export default async function CallersPage() {
 
   return (
     <div className="wrap pt-8 pb-20 md:pt-12">
+      <AutoRefresh intervalMs={15_000} />
       <Kicker n="callers">Ranked by calls that hit</Kicker>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
         <h1 className="display text-[80px] md:text-[150px]">Callers</h1>

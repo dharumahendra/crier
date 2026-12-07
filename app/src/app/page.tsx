@@ -5,7 +5,7 @@ import { PublicKey } from "@solana/web3.js";
 import { callerAuthorityUsdc, sortFeed, tokenAmount, toUsdc, type CallView, type CallerRecord } from "@crier/core";
 import { CallRow, callerName } from "@/components/CallRow";
 import { useLivePrice, useNow, useSnapshot } from "@/components/hooks";
-import { hms, pct, usd } from "@/components/format";
+import { hms, usd } from "@/components/format";
 import { ArrowRight, Asterisk, Kicker, Megaphone, Star } from "@/components/ui";
 import { useActiveWallet } from "@/wallet/WalletContext";
 
@@ -82,7 +82,7 @@ function Letters({ text, delay = 0 }: { text: string; delay?: number }) {
   );
 }
 
-/** Back/Fade switch in the hero: odds from a real open call, flips every 2.4 s. */
+/** Back/Fade switch in the hero: odds from a real open call, flips every 2.4 s; links to the callers list. */
 function HeroSwitch({ call }: { call: CallView | null }) {
   const [fade, setFade] = useState(false);
   useEffect(() => {
@@ -94,31 +94,41 @@ function HeroSwitch({ call }: { call: CallView | null }) {
   const body = (
     <span
       className="relative flex -rotate-[5deg] items-center rounded-full bg-paper"
-      style={{ ["--sw" as string]: "clamp(200px, 21vw, 370px)", ["--sp" as string]: "clamp(8px, 0.9vw, 14px)", width: "var(--sw)", height: "clamp(96px, 10vw, 176px)", padding: "var(--sp)" }}
+      style={{
+        ["--sw" as string]: "clamp(200px, 21vw, 370px)",
+        ["--sh" as string]: "clamp(96px, 10vw, 176px)",
+        ["--sp" as string]: "clamp(8px, 0.9vw, 14px)",
+        width: "var(--sw)",
+        height: "var(--sh)",
+        padding: "var(--sp)",
+      }}
     >
       <span
         aria-hidden
         className="knob absolute aspect-square rounded-full bg-accent"
         style={{ top: "var(--sp)", bottom: "var(--sp)", left: "var(--sp)", transform: fade ? "translateX(calc(var(--sw) - 100% - 2 * var(--sp)))" : "none" }}
       />
-      <span className="relative z-10 grid w-full grid-cols-2 text-center font-display leading-none">
-        <span className={`transition-colors duration-500 ${fade ? "text-accent" : "text-ink"}`}>
+      {/* Each label sits in a box exactly the knob's size at the knob's two resting spots, so the text is centred in the circle. */}
+      <span className="relative z-10 flex h-full w-full items-center justify-between text-center font-display leading-none">
+        <span
+          className={`flex aspect-square h-full flex-col items-center justify-center transition-colors duration-500 ${fade ? "text-accent" : "text-ink"}`}
+        >
           <span className="block text-[clamp(12px,1.2vw,20px)] font-bold tracking-[0.12em]">↗ BACK</span>
           <span className="block text-[clamp(22px,2.4vw,42px)] font-extrabold">{cents(y)}</span>
         </span>
-        <span className={`transition-colors duration-500 ${fade ? "text-ink" : "text-accent"}`}>
+        <span
+          className={`flex aspect-square h-full flex-col items-center justify-center transition-colors duration-500 ${fade ? "text-ink" : "text-accent"}`}
+        >
           <span className="block text-[clamp(12px,1.2vw,20px)] font-bold tracking-[0.12em]">↘ FADE</span>
           <span className="block text-[clamp(22px,2.4vw,42px)] font-extrabold">{cents(1 - y)}</span>
         </span>
       </span>
     </span>
   );
-  return call ? (
-    <Link href={`/c/${call.address}`} aria-label={`${call.headline}: Back ${pct(y)}, Fade ${pct(1 - y)}`} className="shrink-0">
+  return (
+    <Link href="/callers" aria-label="Browse callers" className="shrink-0">
       {body}
     </Link>
-  ) : (
-    <span className="shrink-0">{body}</span>
   );
 }
 
