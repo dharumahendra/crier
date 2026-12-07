@@ -85,7 +85,7 @@ Skala judul halaman yang sudah dipakai: `text-[64px] md:text-[112px] lg:text-[12
 | `SideChip` | Pill kecil `rounded-full px-2.5 py-0.5 font-mono text-[12px] font-bold`; Back = `bg-accent`, Fade = `bg-fade`, teks `ink`. Isi: `↗ BACK` / `↘ FADE` (panah sama dengan hero switch) | Tape, balasan, portfolio, copy-back |
 | `WalletTag` | Identicon starburst 16 px (`Star` dengan warna dari hash alamat, palet terbatas ke token) + `shortAddr` mono. Varian `team` (label "team" di pill `paper-deep`) dan `you` (label "you" di pill `ink`) | Tape, balasan, leaderboard, follow |
 | `ScorePill` | Angka mono + label: `75% hit`, `+18 pts edge`, `4 contrarian` | `/callers`, profil, kartu rekor |
-| `ResultDots` | 5–10 titik 8 px: `ok` = menang, `rust` = kalah, `rule` = stale; tooltip berisi headline call | Profil, kartu rekor, baris `/callers` |
+| `ResultDots` | 5–10 titik 8 px: `ink` = hit, `fade` = missed, `ink/20` = stale (sama dengan grid hasil di profil); tooltip berisi headline call | Profil, kartu rekor, baris `/callers` |
 | `Tabs` | Teks `display` 20–24 px; tab aktif digarisbawahi 3 px `accent`; dapat digeser di HP | `/me`, `/season`, homepage (All / Following) |
 | `EmptyState` | `Star` besar `accent` + 1 kalimat + 1 tombol aksi | Semua daftar baru |
 | `ProgressList` | Daftar langkah di dalam `TxSheet`: ikon status (spin / `Check` / `Close`), label, link explorer | Claim all, ladder, back sendiri |

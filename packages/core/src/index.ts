@@ -15,3 +15,4 @@ export * from "./relay";
 export * from "./keeper";
 export * from "./activity";
 export * from "./lp";
+export * from "./score";

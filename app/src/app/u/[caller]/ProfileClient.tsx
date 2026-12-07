@@ -8,6 +8,7 @@ import {
   buildLpExitIxs,
   buildWithdrawFeesIxs,
   callerAuthorityUsdc,
+  callerScore,
   decodeMarket,
   lpHasPending,
   sortFeed,
@@ -24,6 +25,7 @@ import { CallRow } from "@/components/CallRow";
 import { useNow, useSnapshot } from "@/components/hooks";
 import { shortAddr } from "@/components/format";
 import { ArrowRight, Kicker, Star } from "@/components/ui";
+import { ScorePills } from "@/components/Score";
 
 type Tab = "open" | "settled" | "stale";
 const n2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -56,6 +58,7 @@ export function ProfileClient({
   const { data, reload } = useSnapshot(30_000);
   const calls = sortFeed(data ? data.calls.filter((c) => c.caller === caller) : initialCalls);
   const rec = data?.callers[caller] ?? initialRecord;
+  const score = callerScore(caller, calls);
   const isMe = wallet.publicKey?.toBase58() === caller;
   const [fees, setFees] = useState<bigint | null>(null);
   const [lpMarkets, setLpMarkets] = useState<string[]>([]);
@@ -189,6 +192,9 @@ export function ProfileClient({
             </span>
             {rank > 0 && rank <= 5 && <span className="text-accent">/ Top {rank === 1 ? "caller" : `${rank} by wins`}</span>}
           </p>
+          <div className="mt-4">
+            <ScorePills score={score} />
+          </div>
         </div>
 
         <section className="rounded-[28px] bg-ink p-6 text-paper sm:p-8" aria-label="Caller vault">
