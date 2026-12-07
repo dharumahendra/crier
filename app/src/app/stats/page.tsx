@@ -50,7 +50,11 @@ function Figure({ label, value, sub, testId }: { label: string; value: string; s
 }
 
 export default async function StatsPage() {
-  const [s, community] = await Promise.all([getStats().catch(() => null), getCommunity().catch(() => null)]);
+  // The community line never holds the page: if its scan is slow it shows on the next load (the result stays cached).
+  const [s, community] = await Promise.all([
+    getStats().catch(() => null),
+    Promise.race([getCommunity().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 4_000))]),
+  ]);
   if (!s)
     return (
       <div className="wrap py-20">
