@@ -21,3 +21,4 @@ export * from "./signedAction";
 export * from "./cost";
 export * from "./kv";
 export * from "./hedge";
+export * from "./vaults";

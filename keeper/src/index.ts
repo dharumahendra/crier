@@ -1,8 +1,9 @@
 /**
  * Crier keeper: resolves calls the moment the Pyth sponsor account publishes
  * inside the window [end_ts, end_ts + max_publish_delay], and marks calls
- * stale once void_after has passed. Anyone can do this; the keeper just makes
- * sure it happens on time. Devnet only.
+ * stale once void_after has passed. Also cranks copy-back vaults and caller
+ * stakes (VAULT_JOBS=0 turns that off). Anyone can do this; the keeper just
+ * makes sure it happens on time. Devnet only.
  *
  * Env: KEEPER_SECRET_KEY (JSON byte array) or KEEPER_KEYPAIR (path),
  *      RPC_URL, RPC_FALLBACK_URLS (comma list), TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (optional), PORT (optional health).
@@ -25,6 +26,7 @@ import {
   type ConfigAccount,
 } from "@crier/core";
 import { maybeHouseCall } from "./house";
+import { runVaultJobs } from "./vaults";
 import { sendOnce } from "./send";
 import { claimAll, postFaucet, refillWallets, REFILL_MS } from "./refill";
 
@@ -93,6 +95,7 @@ let config: ConfigAccount | null = null;
 const watch = new Map<string, CallAccount>();
 const inflight = new Set<string>();
 let houseBusy = false;
+let vaultBusy = false;
 const alerted = new Set<string>();
 const stats = { resolved: 0, staled: 0, lastScan: 0, lastTick: 0 };
 
@@ -111,6 +114,12 @@ async function scan() {
       maybeHouseCall({ conn: conns[0], clients, keeper, log }, snap.raw.calls.values())
         .catch((e) => log("house_error", { error: String(e).slice(0, 300) }))
         .finally(() => (houseBusy = false));
+    }
+    if (process.env.VAULT_JOBS !== "0" && !vaultBusy && config) {
+      vaultBusy = true;
+      runVaultJobs({ conn: conns[0], clients, keeper, config, send, log }, snap.raw.calls)
+        .catch((e) => log("vault_error", { error: String(e).slice(0, 300) }))
+        .finally(() => (vaultBusy = false));
     }
     if (watch.size) log("scan", { watching: watch.size, open: [...snap.raw.calls.values()].filter((c) => c.status === "open").length });
   } catch (e) {
