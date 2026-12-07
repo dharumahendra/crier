@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { engage } from "./helpers";
 
 // B5: caller scores on the leaderboard and the profile (read from devnet).
 test("B5 leaderboard shows edge and sorts by it", async ({ page, isMobile }) => {
@@ -44,6 +45,36 @@ test("A2 recent trades on a call page", async ({ page, request }) => {
   await page.goto(tape.items[0].call ? `/c/${tape.items[0].call}` : "/");
   await expect(page.getByTestId("recent-trades")).toBeVisible();
   await expect(page.getByTestId("recent-trades").locator("li").first()).toContainText("mUSDC");
+});
+
+// A1: a fresh instant wallet has an empty portfolio; after a Back the position shows with its call.
+test("A1 portfolio empty, then lists a new position", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "one chain run per suite");
+  test.setTimeout(5 * 60_000);
+
+  await page.goto("/me");
+  await engage(page);
+  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("portfolio-empty")).toContainText("No open positions", { timeout: 60_000 });
+  await expect(page.getByTestId("claim-all")).toBeDisabled();
+
+  await page.goto("/");
+  const href = await page.locator('a[href*="?side=yes"]').first().getAttribute("href", { timeout: 60_000 });
+  await page.goto(href!);
+  const headline = (await page.getByTestId("call-headline").innerText()).split(" by ")[0];
+  await page.getByTestId("side-back").click();
+  await expect(page.getByTestId("trade-submit")).toBeEnabled({ timeout: 60_000 });
+  await page.getByTestId("trade-submit").click();
+  await expect(page.getByTestId("trade-notice")).toContainText("Backed", { timeout: 120_000 });
+
+  await page.getByTestId("wallet-chip").click();
+  await page.getByTestId("portfolio-link").click();
+  await expect(page).toHaveURL(/\/me$/);
+  const row = page.getByTestId("position-row").filter({ hasText: headline });
+  await expect(row).toBeVisible({ timeout: 60_000 });
+  await expect(row).toContainText("YES");
+  await expect(row).toContainText("≈");
+  await page.screenshot({ path: "../target/e2e-portfolio.png", fullPage: true });
 });
 
 // B2: record card renders as a PNG and the profile links to it.

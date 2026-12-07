@@ -121,7 +121,7 @@ export function SiteChrome() {
         {menu && (
           <nav aria-label="Menu" className="drop-in border-t border-current/15 lg:hidden">
             <ul className="wrap flex flex-col py-3">
-              {[{ href: "/new", label: "Make a call" }, ...LINKS].map((l) => (
+              {[{ href: "/new", label: "Make a call" }, ...LINKS, { href: "/me", label: "Portfolio" }].map((l) => (
                 <li key={l.href}>
                   <Link href={l.href} className="flex items-center justify-between py-3 display text-3xl" onClick={() => setMenu(false)}>
                     {l.label}
@@ -144,6 +144,7 @@ const FOOTER_COLS: { title: string; links: { label: string; href: string; extern
       { label: "Live calls", href: "/#live" },
       { label: "Make a call", href: "/new" },
       { label: "Callers", href: "/callers" },
+      { label: "Portfolio", href: "/me" },
       { label: "Stats", href: "/stats" },
     ],
   },

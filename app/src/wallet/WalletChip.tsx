@@ -8,6 +8,7 @@ import { WalletOptions } from "./WalletOptions";
 import { walletIcon } from "./icons";
 import { Bolt, Close } from "@/components/ui";
 import { NetworkSwitch } from "@/components/NetworkSwitch";
+import { usePortfolio } from "@/components/usePortfolio";
 
 export const shortAddr = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const fmt = (n: number, d = 2) => n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -17,6 +18,7 @@ export function WalletChip({ landing = false, dark = false }: { tone?: string; l
   const w = useActiveWallet();
   const adapter = useWallet();
   const [open, setOpen] = useState(false);
+  const claimable = usePortfolio(60_000).totals?.claimable ?? 0;
 
   useEffect(() => {
     const show = () => setOpen(true);
@@ -67,15 +69,16 @@ export function WalletChip({ landing = false, dark = false }: { tone?: string; l
             <span className="num font-medium" data-testid="wallet-usdc">
               {w.balances ? `${fmt(w.balances.usdc, 0)} mUSDC` : "–"}
             </span>
+            {claimable > 0 && <span className="h-2 w-2 rounded-full bg-ok" aria-label={`${claimable} to claim`} data-testid="claimable-dot" />}
           </>
         )}
       </button>
-      {open && <WalletSheet onClose={() => setOpen(false)} />}
+      {open && <WalletSheet onClose={() => setOpen(false)} claimable={claimable} />}
     </>
   );
 }
 
-function WalletSheet({ onClose }: { onClose: () => void }) {
+function WalletSheet({ onClose, claimable }: { onClose: () => void; claimable: number }) {
   const w = useActiveWallet();
   const adapter = useWallet();
   const [copied, setCopied] = useState(false);
@@ -233,6 +236,20 @@ function WalletSheet({ onClose }: { onClose: () => void }) {
 
         {w.error && <p className="mt-3 text-sm text-rust">{w.error}</p>}
 
+        {address && (
+          <Link
+            href="/me"
+            onClick={onClose}
+            data-testid="portfolio-link"
+            className="press mt-5 flex items-center justify-between rounded-2xl bg-ink px-4 py-3.5 text-[16px] font-semibold text-paper hover:bg-char"
+          >
+            Portfolio
+            <span className="flex items-center gap-2">
+              {claimable > 0 && <span className="num rounded-full bg-ok px-2.5 py-0.5 text-[13px]">{claimable} to claim</span>}
+              <span aria-hidden>→</span>
+            </span>
+          </Link>
+        )}
         {address && (
           <Link
             href={`/u/${address}`}
