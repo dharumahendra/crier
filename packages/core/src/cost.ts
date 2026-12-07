@@ -28,6 +28,19 @@ export interface Flow {
   usdcOut: number;
 }
 
+/** Flows of every wallet that swapped, claimed or redeemed in this tx. */
+export function parseTxFlows(signature: string, tx: VersionedTransactionResponse | null): (Flow & { wallet: string })[] {
+  if (!tx || tx.meta?.err) return [];
+  const msg = tx.transaction.message;
+  const keys = msg.getAccountKeys({ accountKeysFromLookups: tx.meta?.loadedAddresses }).keySegments().flat();
+  const signers = new Set<string>();
+  for (const ix of msg.compiledInstructions) {
+    if (!keys[ix.programIdIndex]?.equals(PM_AMM_PROGRAM_ID)) continue;
+    if (COUNTED.has(Buffer.from(ix.data).subarray(0, 8).toString("hex"))) signers.add(keys[ix.accountKeyIndexes[0]].toBase58());
+  }
+  return [...signers].flatMap((wallet) => parseWalletFlows(signature, tx, wallet).map((f) => ({ ...f, wallet })));
+}
+
 export function parseWalletFlows(signature: string, tx: VersionedTransactionResponse | null, wallet: string): Flow[] {
   if (!tx || tx.meta?.err) return [];
   const msg = tx.transaction.message;

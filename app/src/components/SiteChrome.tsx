@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/#live", label: "Live calls" },
   { href: "/#how", label: "How it works" },
   { href: "/callers", label: "Callers" },
+  { href: "/season", label: "Season" },
   { href: "/stats", label: "Stats" },
 ];
 
@@ -144,6 +145,7 @@ const FOOTER_COLS: { title: string; links: { label: string; href: string; extern
       { label: "Live calls", href: "/#live" },
       { label: "Make a call", href: "/new" },
       { label: "Callers", href: "/callers" },
+      { label: "Season", href: "/season" },
       { label: "Portfolio", href: "/me" },
       { label: "Stats", href: "/stats" },
     ],

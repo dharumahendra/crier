@@ -1,6 +1,6 @@
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
-import { callerAuthorityUsdc, parseTrades, tokenAmount, toUsdc, totals, type Trade } from "@crier/core";
+import { callerAuthorityUsdc, parseTrades, parseTxFlows, tokenAmount, toUsdc, totals, type Flow, type Trade } from "@crier/core";
 import { cached } from "./cache";
 import { getSnapshot, withRpc } from "./chain";
 import { getStore } from "./limits";
@@ -16,26 +16,50 @@ export const BUILDER_WALLETS = new Set(
 /** Parsed trades by signature; grows incrementally (public RPC friendly). */
 const parsed = new Map<string, Trade[]>();
 const MAX_NEW_TX_PER_REFRESH = 60;
+/** mUSDC flows per wallet from the same transactions (D1 season P&L). */
+const flowsBySig = new Map<string, (Flow & { wallet: string })[]>();
 
-async function refreshTrades(markets: string[]): Promise<Trade[]> {
+function ingest(sig: string, tx: Parameters<typeof parseTrades>[1]) {
+  parsed.set(sig, parseTrades(sig, tx));
+  flowsBySig.set(sig, parseTxFlows(sig, tx));
+}
+
+/** Flows on the given markets, after parsing what is new (same budget as stats). */
+export async function marketFlows(markets: string[]): Promise<{ flows: (Flow & { wallet: string })[]; complete: boolean }> {
+  const { complete } = await refreshTrades(markets);
+  const set = new Set(markets);
+  return { flows: [...flowsBySig.values()].flat().filter((f) => set.has(f.market)), complete };
+}
+
+/** `complete`: every signature of these markets is parsed (no budget cut, no RPC error). */
+async function refreshTrades(markets: string[]): Promise<{ trades: Trade[]; complete: boolean }> {
   let budget = MAX_NEW_TX_PER_REFRESH;
+  let complete = true;
   for (const m of markets) {
-    const sigs = await withRpc((c) => c.getSignaturesForAddress(new PublicKey(m), { limit: 1000 })).catch(() => []);
+    const sigs = await withRpc((c) => c.getSignaturesForAddress(new PublicKey(m), { limit: 1000 })).catch(() => null);
+    if (!sigs) {
+      complete = false;
+      continue;
+    }
     for (const s of sigs) {
       if (parsed.has(s.signature)) continue;
       if (s.err) {
         parsed.set(s.signature, []);
         continue;
       }
-      if (budget-- <= 0) break;
+      if (budget-- <= 0) {
+        complete = false;
+        break;
+      }
       const tx = await withRpc((c) =>
         c.getTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }),
       ).catch(() => undefined);
-      if (tx !== undefined) parsed.set(s.signature, parseTrades(s.signature, tx));
+      if (tx !== undefined) ingest(s.signature, tx);
+      else complete = false;
     }
   }
   const set = new Set(markets);
-  return [...parsed.values()].flat().filter((t) => set.has(t.market));
+  return { trades: [...parsed.values()].flat().filter((t) => set.has(t.market)), complete };
 }
 
 /** Newest trades of the given markets only (few signatures each), sharing the parse cache. */
@@ -50,7 +74,7 @@ async function recentTrades(markets: string[], perMarket: number, budget: number
           const tx = await withRpc((c) =>
             c.getTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }),
           ).catch(() => undefined);
-          if (tx !== undefined) parsed.set(s.signature, parseTrades(s.signature, tx));
+          if (tx !== undefined) ingest(s.signature, tx);
         }
       }
       out.push(...(parsed.get(s.signature) ?? []));
@@ -102,7 +126,7 @@ export function getStats(): Promise<StatsDto> {
     const snap = await getSnapshot();
     const markets = snap.calls.map((c) => c.market);
     const before = parsed.size;
-    const trades = await refreshTrades(markets);
+    const { trades } = await refreshTrades(markets);
     const t = totals(trades);
     const store = getStore();
     let burner = 0;

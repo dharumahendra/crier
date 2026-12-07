@@ -189,6 +189,19 @@ test("D3 ladder of three calls", async ({ page }, info) => {
   await page.screenshot({ path: "../target/e2e-ladder.png" });
 });
 
+// D1: the season page shows the week, a running clock, both boards (or their empty state) and the rules.
+test("D1 season page", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  await page.goto("/season", { timeout: 4 * 60_000 });
+  await expect(page.getByRole("heading", { name: "Season", level: 1 })).toBeVisible();
+  const clock = page.getByTestId("season-clock");
+  const t0 = await clock.innerText();
+  await expect(clock).not.toHaveText(t0, { timeout: 5_000 });
+  await expect(page.getByTestId("season-callers").or(page.getByText("No callers qualify yet this week."))).toBeVisible();
+  await expect(page.getByTestId("season-traders").or(page.getByText("No traders qualify yet this week."))).toBeVisible();
+  await expect(page.getByRole("region", { name: "Rules" })).toContainText("no real value");
+});
+
 // B2: record card renders as a PNG and the profile links to it.
 test("B2 record card image", async ({ page, request }) => {
   await page.goto("/callers");

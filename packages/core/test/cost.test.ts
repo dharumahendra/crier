@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PublicKey, VersionedTransaction, type VersionedTransactionResponse } from "@solana/web3.js";
-import { costBasis, parseWalletFlows, pnlOf, pnlSummary, type Flow } from "../src/cost";
+import { costBasis, parseTxFlows, parseWalletFlows, pnlOf, pnlSummary, type Flow } from "../src/cost";
 
 // Same real devnet fixture as activity.test: create_call + deposit, a 5 mUSDC Back, then selling all YES.
 const fx = JSON.parse(readFileSync(join(__dirname, "fixtures", "devnet_swaps.json"), "utf8"));
@@ -37,6 +37,14 @@ describe("parseWalletFlows (F3)", () => {
     const failed = { ...revive(fx.txs[1].raw), meta: { ...revive(fx.txs[1].raw).meta!, err: { InstructionError: [0, "Custom"] } } };
     expect(parseWalletFlows("x", failed as never, TRADER)).toEqual([]);
     expect(parseWalletFlows("x", null, TRADER)).toEqual([]);
+  });
+});
+
+describe("parseTxFlows", () => {
+  it("finds the trader without being told who it is", () => {
+    const all = fx.txs.flatMap((t: { signature: string; raw: unknown }) => parseTxFlows(t.signature, revive(t.raw)));
+    expect(all).toHaveLength(2);
+    expect(all.every((f: { wallet: string }) => f.wallet === TRADER)).toBe(true);
   });
 });
 
