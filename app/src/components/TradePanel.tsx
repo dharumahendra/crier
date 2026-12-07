@@ -25,6 +25,7 @@ import { openWalletMenu } from "@/wallet/WalletOptions";
 import { useMarket, usePosition } from "./useMarket";
 import { mUsdc, pct, usd } from "./format";
 import { SELL_PORTIONS, sellPortion, type SellPortion } from "@/lib/portion";
+import { opposingHolding } from "@/lib/opposite";
 import { OddsBar } from "./OddsBar";
 import { ShareActions, useShare } from "./ShareBar";
 import { TxSheet, type TxState } from "./TxSheet";
@@ -251,6 +252,7 @@ export function TradePanel({ call, now, url, onChanged }: { call: CallView; now:
   const resolved = call.phase === "resolved" && !!market?.resolved;
   const held = yes > 0n || no > 0n;
   const stuck = call.phase === "voidable" || call.phase === "stale";
+  const opposing = opposingHolding(side, position);
 
   const tone = open
     ? "bg-accent text-ink"
@@ -377,6 +379,25 @@ export function TradePanel({ call, now, url, onChanged }: { call: CallView; now:
               <p className="py-2 opacity-75">{amountNum > 0 ? "Reading the market…" : "Pick an amount."}</p>
             )}
           </div>
+
+          {opposing && (
+            <div className="drop-in mt-4 rounded-2xl border border-ink/30 px-4 py-3 text-[14px] leading-snug" data-testid="opposite-warning">
+              You already hold <strong className="num">{fmtTok(opposing.raw)} {opposing.side.toUpperCase()}</strong>. Buying{" "}
+              {side.toUpperCase()} too hedges your bet and pays the 2% swap fee twice. Changed your mind? Selling is usually cheaper.
+              <button
+                type="button"
+                data-testid="opposite-sell"
+                disabled={!!busy}
+                onClick={() => {
+                  prepareSell(opposing.side, 100);
+                  document.querySelector('[data-testid="position"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+                className="press mt-2 block rounded-full border border-ink/40 px-4 py-1.5 font-medium hover:bg-ink hover:text-paper disabled:opacity-40"
+              >
+                {busy === "quote-sell" ? "Pricing…" : `Sell my ${opposing.side.toUpperCase()} instead`}
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
