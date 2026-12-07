@@ -7,6 +7,7 @@ import { PriceChart } from "@/components/PriceChart";
 import { ShareBar } from "@/components/ShareBar";
 import { TradePanel } from "@/components/TradePanel";
 import { RecentTrades } from "@/components/TradeTape";
+import { Takes, ThesisQuote, useSocial } from "@/components/Takes";
 import { useLivePrice, useNow, usePhoenix, useSnapshot } from "@/components/hooks";
 import { useMarket } from "@/components/useMarket";
 import { ago, deadline, etDeadline, hms, pct, record, shortAddr, usd } from "@/components/format";
@@ -80,6 +81,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
   const phase = call.phase === "live" && now >= call.endTs ? "resolvable" : call.phase;
   const shown = { ...call, phase };
   const name = call.caller === HOUSE_CALLER ? "Crier house" : shortAddr(call.caller);
+  const social = useSocial(call.address);
 
   const status =
     phase === "live"
@@ -129,6 +131,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
               {caller && caller.callsWon + caller.callsLost > 0 && <span className="text-muted"> ({record(caller.callsWon, caller.callsLost)})</span>} when{" "}
               {call.asset} was {usd(call.createdPrice)}
             </p>
+            <ThesisQuote thesis={social.data?.thesis ?? null} callerName={name} />
           </header>
 
           <div className="space-y-4 lg:col-start-1 lg:row-start-2">
@@ -186,6 +189,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
           <div className="space-y-6 lg:col-start-1 lg:row-start-3">
             <RecentTrades market={call.market} />
             <ShareBar call={call} url={url} />
+            <Takes call={call} social={social.data} onPosted={social.reload} />
             <details className="group max-w-3xl border-t border-ink/20 pt-4">
               <summary className="flex cursor-pointer items-center justify-between text-[17px] font-semibold">
                 How this call settles

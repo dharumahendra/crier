@@ -6,6 +6,7 @@ import {
   FEEDS,
   buildCreateCallIxs,
   callPda,
+  hashThesis,
   headline,
   initialPriceBps,
   pickMarketId,
@@ -17,6 +18,7 @@ import {
 import { getClients } from "@/lib/clients";
 import { confirmSignature } from "@/lib/confirm";
 import { friendlyError } from "@/lib/txError";
+import { cleanText, MAX_TEXT } from "@/lib/takes";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { SignerNote } from "@/wallet/SignerNote";
 import { pendingButtonLabel } from "@/wallet/state";
@@ -32,6 +34,15 @@ const PRESETS: { id: ExpiryPreset; label: string; long: string }[] = [
   { id: "custom", label: "Custom ≥15m", long: "Pick a date and time" },
 ];
 const LIQ = [50, 100, 250];
+
+/** Store the thesis text; the server checks it against the on-chain hash. A few retries while the call indexes. */
+async function postThesis(call: string, text: string) {
+  for (let i = 0; i < 4; i++) {
+    const r = await fetch("/api/thesis", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call, text }) }).catch(() => null);
+    if (r?.ok || r?.status === 409 || r?.status === 400) return;
+    await new Promise((res) => setTimeout(res, 1500));
+  }
+}
 const BAND = 0.5; // create_call accepts targets within ±50% of spot
 
 type Pop = "asset" | "direction" | "target" | "expiry" | "liquidity" | null;
@@ -142,6 +153,7 @@ export function NewCallForm() {
   const [preset, setPreset] = useState<ExpiryPreset>("4h");
   const [custom, setCustom] = useState("");
   const [liquidity, setLiquidity] = useState("100");
+  const [thesis, setThesis] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pop, setPop] = useState<Pop>(null);
@@ -194,12 +206,15 @@ export function NewCallForm() {
       const clients = getClients();
       const marketId = await pickMarketId(clients);
       const fresh = Math.floor(Date.now() / 1000);
+      const why = thesis.trim() ? cleanText(thesis) : null;
+      if (why && !why.ok) throw new Error(why.error);
       const built = await buildCreateCallIxs(clients, {
         ...input,
         now: fresh,
         caller: wallet.publicKey,
         payer: new PublicKey(relayer),
         marketId,
+        thesisHash: why?.ok ? await hashThesis(why.text) : undefined,
       });
       setBusy("Sign in your wallet…");
       const tx = await wallet.signForRelay(built.instructions, new PublicKey(relayer));
@@ -216,7 +231,9 @@ export function NewCallForm() {
       const conf = await confirmSignature(wallet.connection, res.signature, height + 150);
       if (conf.err) throw new Error("Call not created. The transaction failed on-chain.");
       await wallet.refresh();
-      router.push(`/c/${callPda(built.market).toBase58()}?new=1`);
+      const callAddress = callPda(built.market).toBase58();
+      if (why?.ok) await postThesis(callAddress, why.text);
+      router.push(`/c/${callAddress}?new=1`);
     } catch (e) {
       setError(friendlyError(e));
       setBusy(null);
@@ -473,6 +490,28 @@ export function NewCallForm() {
               Settles {etDeadline(endTs)} · {new Date(endTs * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" })}
             </p>
           )}
+        </div>
+
+        <div className="mt-8 border-t border-white/10 pt-6">
+          <label htmlFor="thesis" className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">
+            Why? (optional)
+          </label>
+          <textarea
+            id="thesis"
+            data-testid="thesis"
+            value={thesis}
+            maxLength={MAX_TEXT}
+            rows={3}
+            onChange={(e) => setThesis(e.target.value)}
+            placeholder="ETF outflows and a token unlock on Thursday…"
+            className="mt-3 w-full resize-none rounded-2xl bg-white/5 px-4 py-3 text-[16px] text-paper placeholder:text-paper/35 focus:bg-white/10"
+          />
+          <p className="num mt-2 flex justify-between text-[12px] text-paper/55">
+            <span>Hashed on-chain with your call, shown on its page</span>
+            <span>
+              {thesis.length}/{MAX_TEXT}
+            </span>
+          </p>
         </div>
       </section>
 

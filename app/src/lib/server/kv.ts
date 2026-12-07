@@ -195,12 +195,14 @@ export class UpstashKv implements KvStore {
   }
 }
 
-let store: KvStore | null = null;
+// On globalThis: Next bundles each route separately, and a module-level variable
+// would give every route its own in-memory store (writes in one route unseen by another).
+const g = globalThis as { __crierKv?: KvStore };
 export function getKv(): KvStore {
-  if (!store) {
+  if (!g.__crierKv) {
     const url = process.env.UPSTASH_REDIS_REST_URL;
     const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-    store = url && token ? new UpstashKv(url, token) : new MemoryKv();
+    g.__crierKv = url && token ? new UpstashKv(url, token) : new MemoryKv();
   }
-  return store;
+  return g.__crierKv;
 }

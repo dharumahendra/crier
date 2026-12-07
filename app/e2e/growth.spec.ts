@@ -77,6 +77,41 @@ test("A1 portfolio empty, then lists a new position", async ({ page }, info) => 
   await page.screenshot({ path: "../target/e2e-portfolio.png", fullPage: true });
 });
 
+// B4: a call made with a reason shows it (verified against the on-chain hash); the caller posts a take.
+test("B4 thesis on a new call, and a take", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "one chain run per suite");
+  test.setTimeout(6 * 60_000);
+  const why = `E2E thesis ${Date.now()}: funding flipped, expecting a squeeze.`;
+
+  await page.goto("/new");
+  await engage(page);
+  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
+  await expect(page.getByTestId("target")).not.toHaveValue("");
+  await page.getByRole("radio", { name: "1h", exact: true }).click();
+  await page.getByTestId("thesis").fill(why);
+  await expect(page.getByTestId("create-submit")).toBeEnabled({ timeout: 60_000 });
+  await page.getByTestId("create-submit").click();
+  await page.waitForURL(/\/c\/\w+/, { timeout: 120_000 });
+
+  await expect(page.getByTestId("thesis-quote")).toContainText(why, { timeout: 60_000 });
+  await expect(page.getByTestId("thesis-quote")).toContainText("matches the on-chain hash");
+
+  const take = `E2E take ${Date.now()}`;
+  await page.getByTestId("take-input").fill(take);
+  await page.getByTestId("take-post").click();
+  const posted = page.getByTestId("take").filter({ hasText: take });
+  await expect(posted).toBeVisible({ timeout: 30_000 });
+  await expect(posted).toContainText("caller");
+  await expect(posted).toContainText("you");
+
+  // Links are refused before anything is stored.
+  await page.getByTestId("take-input").fill("pump at t.me/scam");
+  await page.getByTestId("take-post").click();
+  await expect(page.getByTestId("take-error")).toContainText("Links are not allowed");
+  await page.screenshot({ path: "../target/e2e-takes.png", fullPage: true });
+});
+
 // B2: record card renders as a PNG and the profile links to it.
 test("B2 record card image", async ({ page, request }) => {
   await page.goto("/callers");
