@@ -8,14 +8,17 @@ import { cached } from "@/lib/server/cache";
 import { HOUSE_CALLER } from "@/lib/env";
 import { ArrowRight, ArrowUpRight, Kicker } from "@/components/ui";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { FollowButton } from "@/components/Follow";
+import { getKv } from "@/lib/server/kv";
+import { followerCounts } from "@/lib/server/follow";
 
 export const metadata: Metadata = { title: "Callers" };
 export const dynamic = "force-dynamic";
 
-const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+const short = (a: string) => `${a.slice(0, 4)}â€¦${a.slice(-4)}`;
 
 const SORTS = {
-  wins: "Hit–missed",
+  wins: "Hitâ€“missed",
   edge: "Edge",
   contrarian: "Contrarian",
 } as const;
@@ -29,7 +32,7 @@ export default async function CallersPage({ searchParams }: { searchParams: Prom
     return (
       <div className="wrap py-20">
         <AutoRefresh intervalMs={15_000} />
-        <p className="text-rust">Could not read devnet right now. Retrying…</p>
+        <p className="text-rust">Could not read devnet right now. Retryingâ€¦</p>
       </div>
     );
   const callers = Object.values(snap.callers);
@@ -39,6 +42,7 @@ export default async function CallersPage({ searchParams }: { searchParams: Prom
       callers.map((r, i) => [r.caller, toUsdc(tokenAmount(infos[i]?.data) ?? 0n) + toUsdc(BigInt(r.feesWithdrawn))]),
     );
   }).catch(() => ({}) as Record<string, number>);
+  const fans = await followerCounts(getKv(), callers.map((r) => r.caller)).catch(() => ({}) as Record<string, number>);
   const byWins = (a: Row, b: Row) => b.callsWon - a.callsWon || (b.winRate ?? 0) - (a.winRate ?? 0) || b.earned - a.earned;
   type Row = (typeof callers)[number] & { earned: number; settled: number; score: ReturnType<typeof callerScore> };
   const rows: Row[] = callers
@@ -101,12 +105,18 @@ export default async function CallersPage({ searchParams }: { searchParams: Prom
                   <Link href={`/u/${r.caller}`} className="display text-[28px] group-hover:text-accent sm:text-[40px]">
                     {r.caller === HOUSE_CALLER ? "Crier house" : short(r.caller)}
                   </Link>
+                  <div className="mt-1 flex items-center gap-3">
+                    <span className="num text-[13px] text-muted" data-testid="follower-count">
+                      {fans[r.caller] ?? 0} {(fans[r.caller] ?? 0) === 1 ? "follower" : "followers"}
+                    </span>
+                    <FollowButton caller={r.caller} size="sm" />
+                  </div>
                 </td>
                 <td className="num py-5 text-right text-[17px]">
-                  {r.callsWon}–{r.callsLost}
+                  {r.callsWon}â€“{r.callsLost}
                 </td>
                 <td className="num py-5 text-right text-[17px] font-bold">
-                  {r.settled > 0 && r.winRate != null ? `${Math.round(r.winRate * 100)}%` : "–"}
+                  {r.settled > 0 && r.winRate != null ? `${Math.round(r.winRate * 100)}%` : "â€“"}
                 </td>
                 <td className="num hidden py-5 text-right text-[17px] md:table-cell" data-testid="edge">
                   {fmtEdge(r.score.edgePts)}

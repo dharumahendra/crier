@@ -27,6 +27,7 @@ import { shortAddr } from "@/components/format";
 import { ArrowRight, Kicker, Star } from "@/components/ui";
 import { ScorePills } from "@/components/Score";
 import { RecordShare } from "@/components/RecordShare";
+import { FollowButton, useFollowerCount } from "@/components/Follow";
 
 type Tab = "open" | "settled" | "stale";
 const n2 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -61,6 +62,7 @@ export function ProfileClient({
   const rec = data?.callers[caller] ?? initialRecord;
   const score = callerScore(caller, calls);
   const isMe = wallet.publicKey?.toBase58() === caller;
+  const [followers, setFollowers] = useFollowerCount(caller);
   const [fees, setFees] = useState<bigint | null>(null);
   const [lpMarkets, setLpMarkets] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -192,8 +194,10 @@ export function ProfileClient({
               Record {rec?.callsWon ?? 0}–{rec?.callsLost ?? 0}
             </span>
             {rank > 0 && rank <= 5 && <span className="text-accent">/ Top {rank === 1 ? "caller" : `${rank} by wins`}</span>}
+            {followers !== null && <span data-testid="followers">/ {followers} {followers === 1 ? "follower" : "followers"}</span>}
           </p>
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <FollowButton caller={caller} onCount={setFollowers} />
             <ScorePills score={score} />
           </div>
           <div className="mt-5">

@@ -112,6 +112,40 @@ test("B4 thesis on a new call, and a take", async ({ page }, info) => {
   await page.screenshot({ path: "../target/e2e-takes.png", fullPage: true });
 });
 
+// B3: follow a caller from /callers; the Following tab on the board shows only their calls.
+test("B3 follow a caller and filter the board", async ({ page }) => {
+  test.setTimeout(3 * 60_000);
+  await page.goto("/");
+  await engage(page);
+  await expect(page.getByTestId("wallet-chip")).toBeVisible({ timeout: 60_000 });
+
+  await page.goto("/callers");
+  const row = page.getByTestId("leaderboard").locator("tbody tr").first();
+  const name = (await row.locator("td").nth(1).locator("a").first().innerText()).trim();
+  const btn = row.getByTestId("follow");
+  await expect(btn).toBeEnabled({ timeout: 30_000 });
+  if ((await btn.getAttribute("aria-pressed")) === "true") {
+    await btn.click();
+    await expect(btn).toHaveAttribute("aria-pressed", "false", { timeout: 20_000 });
+  }
+  await btn.click();
+  await expect(btn).toHaveText("Following", { timeout: 20_000 });
+
+  await page.goto("/#live");
+  await page.getByRole("button", { name: "Following", exact: true }).click();
+  const live = page.locator("#live");
+  await expect(live.locator("li").first().or(page.getByTestId("following-empty"))).toBeVisible({ timeout: 60_000 });
+  // The board labels the house caller "House"; other callers by short address, as on /callers.
+  const label = name === "Crier house" ? "House" : name;
+  const rows = live.locator("li");
+  for (let i = 0; i < Math.min(await rows.count(), 5); i++) await expect(rows.nth(i)).toContainText(label);
+
+  // Unfollow from the profile leaves the board empty of them.
+  await page.goto("/callers");
+  await page.getByTestId("leaderboard").locator("tbody tr").first().getByTestId("follow").click();
+  await expect(page.getByTestId("leaderboard").locator("tbody tr").first().getByTestId("follow")).toHaveText("Follow", { timeout: 20_000 });
+});
+
 // B2: record card renders as a PNG and the profile links to it.
 test("B2 record card image", async ({ page, request }) => {
   await page.goto("/callers");

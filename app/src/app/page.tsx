@@ -9,10 +9,12 @@ import { hms, usd } from "@/components/format";
 import { ArrowRight, Asterisk, Kicker, Megaphone, Star } from "@/components/ui";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { TradeTape } from "@/components/TradeTape";
+import { useFollowing } from "@/components/Follow";
 
-type Filter = "all" | "SOL" | "BTC" | "soon" | "settled";
+type Filter = "all" | "following" | "SOL" | "BTC" | "soon" | "settled";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
+  { id: "following", label: "Following" },
   { id: "SOL", label: "SOL" },
   { id: "BTC", label: "BTC" },
   { id: "soon", label: "Ending soon" },
@@ -314,6 +316,7 @@ export default function Home() {
   const [filter, setFilter] = useState<Filter>("all");
   const [more, setMore] = useState(false);
   const [slide, setSlide] = useState(0);
+  const { following: followed } = useFollowing();
 
   const calls = useMemo(() => sortFeed(data?.calls ?? []), [data]);
   const live = useMemo(() => calls.filter((c) => c.phase === "live" && c.endTs > now), [calls, now]);
@@ -332,10 +335,12 @@ export default function Home() {
         return active.filter((c) => c.phase === "live" && c.endTs - now <= SOON_SECS);
       case "settled":
         return done;
+      case "following":
+        return [...active, ...done.slice(0, 20)].filter((c) => followed.has(c.caller));
       default:
         return [...active, ...done.slice(0, 4)];
     }
-  }, [calls, filter, now]);
+  }, [calls, filter, now, followed]);
   const shownRows = more ? board : board.slice(0, 8);
 
   const top = useMemo(() => {
@@ -475,7 +480,16 @@ export default function Home() {
         </div>
         {error && <p className="mt-8 text-rust">{error}</p>}
         {!data && !error && <p className="mt-10 font-mono text-[14px] text-muted">Reading calls from devnet…</p>}
-        {data && board.length === 0 && (
+        {data && board.length === 0 && filter === "following" && (
+          <p className="mt-10 text-[18px] text-ink-soft" data-testid="following-empty">
+            {followed.size === 0 ? "You don't follow anyone yet." : "Nobody you follow has a call on the board."}{" "}
+            <Link href="/callers" className="font-semibold text-ink underline underline-offset-4">
+              Find callers to follow
+            </Link>
+            .
+          </p>
+        )}
+        {data && board.length === 0 && filter !== "following" && (
           <p className="mt-10 text-[18px] text-ink-soft">
             Nothing here right now.{" "}
             <Link href="/new" className="font-semibold text-ink underline underline-offset-4">
