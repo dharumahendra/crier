@@ -1,0 +1,69 @@
+import { expect, test } from "@playwright/test";
+import { engage } from "./helpers";
+
+// G2 runs against the upgraded devnet program and needs NEXT_PUBLIC_G2=1 on the server.
+const HOUSE = process.env.NEXT_PUBLIC_HOUSE_CALLER ?? "6tvCZY9cmf8LcthyNegoi3LfTKF9TDL2Sn5TaMxaoT3b";
+
+// B1 stage 2: the caller locks mUSDC on a fresh call; everyone sees it.
+test("G2 caller stakes on their own call", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "one chain run per suite");
+  test.setTimeout(6 * 60_000);
+  await page.goto("/new");
+  await engage(page);
+  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
+  await page.getByRole("radio", { name: "1h", exact: true }).click();
+  await expect(page.getByTestId("create-submit")).toBeEnabled({ timeout: 60_000 });
+  await page.getByTestId("create-submit").click();
+  await page.waitForURL(/\/c\/\w+/, { timeout: 120_000 });
+
+  const box = page.getByTestId("stake-your-call");
+  await expect(box).toBeVisible({ timeout: 30_000 });
+  await expect(box).toContainText("Window closes in");
+  await box.getByLabel("Stake (mUSDC)").fill("2");
+  await page.getByTestId("stake-submit").click();
+  await expect(page.getByTestId("stake-notice")).toContainText("Staked 2 mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("call-stake")).toContainText("Staked 2 mUSDC · locked until settlement", { timeout: 30_000 });
+  await expect(box).toContainText("Add to your stake");
+
+  // A visitor (fresh burner) sees the stake but not the box.
+  const other = await page.context().browser()!.newPage();
+  await other.goto(page.url());
+  await expect(other.getByTestId("call-stake")).toContainText("Staked 2 mUSDC", { timeout: 60_000 });
+  await expect(other.getByTestId("stake-your-call")).toHaveCount(0);
+  await other.close();
+  await page.screenshot({ path: "../target/e2e-stake.png", fullPage: true });
+});
+
+// D2: open a copy vault on the house caller, pause, withdraw and close it.
+test("G2 copy vault lifecycle on a caller profile", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "one chain run per suite");
+  test.setTimeout(6 * 60_000);
+  await page.goto(`/u/${HOUSE}`);
+  await engage(page);
+  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+
+  const panel = page.getByTestId("copy-panel");
+  await expect(panel).toContainText("Copy Crier house", { timeout: 60_000 });
+  await page.getByTestId("copy-per-call").fill("1");
+  await page.getByTestId("copy-deposit").fill("3");
+  await page.getByTestId("copy-open").click();
+  await expect(page.getByTestId("copy-notice")).toContainText("Copying Crier house: Back 1 mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("copy-status")).toContainText("Copying: Back 1 mUSDC per call", { timeout: 30_000 });
+  await expect(page.getByTestId("copy-idle")).toContainText("3 mUSDC");
+
+  await page.getByTestId("copy-toggle").click();
+  await expect(page.getByTestId("copy-status")).toContainText("Paused", { timeout: 120_000 });
+
+  // /me lists the vault.
+  await page.goto("/me");
+  await expect(page.getByTestId("copy-vaults")).toContainText("Crier house · Back 1 · paused", { timeout: 60_000 });
+
+  await page.goto(`/u/${HOUSE}`);
+  await expect(page.getByTestId("copy-withdraw")).toBeEnabled({ timeout: 60_000 });
+  await page.getByTestId("copy-withdraw").click();
+  await expect(page.getByTestId("copy-notice")).toContainText("Withdrew 3 mUSDC", { timeout: 120_000 });
+  await page.getByTestId("copy-close").click();
+  await expect(page.getByTestId("copy-notice")).toContainText("Vault closed", { timeout: 120_000 });
+  await expect(panel).toContainText("Copy Crier house", { timeout: 30_000 });
+});

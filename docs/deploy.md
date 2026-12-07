@@ -36,6 +36,20 @@ The value of each `*_SECRET_KEY` is the JSON byte array from the keypair file: `
 4. On Vercel set `TELEGRAM_BOT_USERNAME` (without `@`): the portfolio then shows "Notify me on Telegram".
 5. Run exactly one instance: Telegram allows one `getUpdates` poller per bot.
 
+## G2: caller stake and copy-back vaults (program upgrade, 2026-12-08)
+
+- **Program:** upgraded in place on devnet (slot 530619748, 421,120 bytes; the data account was auto-extended from 392,220). The upgrade only adds instructions and account types (`Stake`, `CopyVault`, `CopyPosition`) and appends error codes, so existing calls, profiles and config are untouched.
+- **Keeper:** the same `@crier/keeper` service cranks `copy_execute`, `copy_settle` and `settle_stake` every scan (`VAULT_JOBS=0` turns it off). It pays rent for each copy position and the trader's YES/NO accounts (about 0.006 SOL), refunded at settlement.
+- **App:** set `NEXT_PUBLIC_G2=1` on Vercel and redeploy to show the stake box (call page), the copy panel (caller profile), the vault list (`/me`) and the G2 line on `/stats`.
+- **Smoke test:** `scripts/g2-smoke.ts` (results in `docs/devnet-smoke.md`).
+
+**Rollback.** User funds now sit in program accounts (stake vaults, copy trader accounts), so never roll the program back while any exist:
+1. Turn the UI off (`NEXT_PUBLIC_G2=` empty) so no new stakes or vaults open.
+2. Let open calls end; the keeper settles stakes and copy positions. Followers close their vaults (or keep `copy_withdraw` working by not rolling back).
+3. Check nothing is left: `fetchStakes` and `fetchCopyVaults` from `@crier/core` return empty.
+4. Only then build the previous program (`git checkout a9e6376 -- programs/`, `wsl-anchor.sh build`) and run `wsl-deploy.sh deploy`.
+A bug that needs a fix rather than a rollback is fixed forward: same upgrade path, accounts stay compatible as long as fields are only appended.
+
 ## Current setup (2026-12-06)
 
 - **App on Vercel:** https://crier-sol.vercel.app (project `app`, root directory `app`). Production env: `NEXT_PUBLIC_SITE_URL`, `RPC_URL` (Helius devnet), `RPC_FALLBACK_URLS`, `RELAYER_SECRET_KEY`, `DRIP_SECRET_KEY`. Rate limits and daily budgets are shared across instances through Upstash Redis (`UPSTASH_REDIS_REST_URL`/`TOKEN`, free plan).
