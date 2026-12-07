@@ -19,6 +19,8 @@ import { getClients } from "@/lib/clients";
 import { confirmSignature } from "@/lib/confirm";
 import { friendlyError } from "@/lib/txError";
 import { cleanText, MAX_TEXT } from "@/lib/takes";
+import { LADDER_MAX, LADDER_MIN, ladderTargets, rungsInBand } from "@/lib/ladder";
+import { postSigned, signAction } from "@/lib/signed";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { SignerNote } from "@/wallet/SignerNote";
 import { pendingButtonLabel } from "@/wallet/state";
@@ -154,6 +156,9 @@ export function NewCallForm() {
   const [custom, setCustom] = useState("");
   const [liquidity, setLiquidity] = useState("100");
   const [thesis, setThesis] = useState("");
+  const [ladder, setLadder] = useState(false);
+  const [ladderSize, setLadderSize] = useState(3);
+  const [ladderStep, setLadderStep] = useState(2);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pop, setPop] = useState<Pop>(null);
@@ -188,53 +193,77 @@ export function NewCallForm() {
   const errorFor = (f: CallInputError["field"]) => errors.find((e) => e.field === f)?.message;
   const oddsBps = input && targetNum > 0 && endTs > now ? initialPriceBps({ ...input, sigmaBps: FEEDS[asset].sigmaBps }) : null;
   const odds = oddsBps !== null ? Math.min(0.97, Math.max(0.03, oddsBps / 10_000)) : null;
-  const notEnough = wallet.status === "ready" && wallet.balances ? liquidityNum > wallet.balances.usdc : false;
-  const canSubmit = !!check?.ok && wallet.status === "ready" && !busy && !notEnough;
+  const rungs = useMemo(
+    () => (ladder && targetNum > 0 ? ladderTargets(targetNum, direction, ladderSize, ladderStep) : [targetNum]),
+    [ladder, targetNum, direction, ladderSize, ladderStep],
+  );
+  const ladderOk = !ladder || (!!live && rungs.length >= LADDER_MIN && rungsInBand(rungs, live.price) && (direction === "above" ? rungs[0] > live.price : rungs[0] < live.price));
+  const totalDeposit = liquidityNum * rungs.length;
+  const notEnough = wallet.status === "ready" && wallet.balances ? totalDeposit > wallet.balances.usdc : false;
+  const canSubmit = !!check?.ok && ladderOk && wallet.status === "ready" && !busy && !notEnough;
   const toGo = live && targetNum > 0 ? ((targetNum - live.price) / live.price) * 100 : null;
   const bandMax = live ? live.price * (1 + BAND) * 0.999 : null;
   const bandMin = live ? live.price * (1 - BAND) * 1.001 : null;
   const expiryWord = preset === "1h" ? "in 1 hour" : preset === "4h" ? "in 4 hours" : endTs > 0 ? etDeadline(endTs) : "pick a time";
 
+  /** One create_call through the relayer; returns the call address once confirmed. */
+  const createOne = async (relayer: string, t: number, label: string, thesisHash?: Uint8Array): Promise<string> => {
+    if (!input || !wallet.publicKey) throw new Error("Wallet is still loading.");
+    const clients = getClients();
+    const marketId = await pickMarketId(clients);
+    const built = await buildCreateCallIxs(clients, {
+      ...input,
+      target: t,
+      now: Math.floor(Date.now() / 1000),
+      caller: wallet.publicKey,
+      payer: new PublicKey(relayer),
+      marketId,
+      thesisHash,
+    });
+    setBusy(`Sign in your wallet…${label}`);
+    const tx = await wallet.signForRelay(built.instructions, new PublicKey(relayer));
+    setBusy(`Opening the market on Solana…${label}`);
+    const sent = await fetch("/api/relay", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tx }),
+    });
+    const res = await sent.json();
+    if (!sent.ok) throw new Error(res.detail ? `${res.error} (${res.detail})` : res.error);
+    // The relayer signed with a fresh blockhash: valid for ~150 blocks from now.
+    const height = await wallet.connection.getBlockHeight("confirmed");
+    const conf = await confirmSignature(wallet.connection, res.signature, height + 150);
+    if (conf.err) throw new Error("Call not created. The transaction failed on-chain.");
+    return callPda(built.market).toBase58();
+  };
+
   const submit = async () => {
     if (!input || !wallet.publicKey) return;
     setBusy("Preparing your call…");
     setError(null);
+    const made: string[] = [];
     try {
       const r = await fetch("/api/relay");
       const { relayer, error: relayErr } = await r.json();
       if (!relayer) throw new Error(relayErr ?? "Call creation is unavailable right now.");
-      const clients = getClients();
-      const marketId = await pickMarketId(clients);
-      const fresh = Math.floor(Date.now() / 1000);
       const why = thesis.trim() ? cleanText(thesis) : null;
       if (why && !why.ok) throw new Error(why.error);
-      const built = await buildCreateCallIxs(clients, {
-        ...input,
-        now: fresh,
-        caller: wallet.publicKey,
-        payer: new PublicKey(relayer),
-        marketId,
-        thesisHash: why?.ok ? await hashThesis(why.text) : undefined,
-      });
-      setBusy("Sign in your wallet…");
-      const tx = await wallet.signForRelay(built.instructions, new PublicKey(relayer));
-      setBusy("Opening the market on Solana…");
-      const sent = await fetch("/api/relay", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tx }),
-      });
-      const res = await sent.json();
-      if (!sent.ok) throw new Error(res.detail ? `${res.error} (${res.detail})` : res.error);
-      // The relayer signed with a fresh blockhash: valid for ~150 blocks from now.
-      const height = await wallet.connection.getBlockHeight("confirmed");
-      const conf = await confirmSignature(wallet.connection, res.signature, height + 150);
-      if (conf.err) throw new Error("Call not created. The transaction failed on-chain.");
+      const hash = why?.ok ? await hashThesis(why.text) : undefined;
+      const targets = ladder ? rungs : [targetNum];
+      for (const [i, t] of targets.entries()) {
+        made.push(await createOne(relayer, t, targets.length > 1 ? ` (${i + 1} of ${targets.length})` : "", hash));
+        if (why?.ok) void postThesis(made[i], why.text);
+      }
       await wallet.refresh();
-      const callAddress = callPda(built.market).toBase58();
-      if (why?.ok) await postThesis(callAddress, why.text);
-      router.push(`/c/${callAddress}?new=1`);
+      if (made.length > 1) {
+        setBusy("Linking the ladder…");
+        await postSigned("/api/ladder", await signAction(wallet, "ladder", { calls: made })).catch(() => {});
+      }
+      router.push(`/c/${made[0]}?new=1`);
     } catch (e) {
+      // Rungs already made stay on-chain: link them and open the first instead of hiding them.
+      if (made.length > 1) await postSigned("/api/ladder", await signAction(wallet, "ladder", { calls: made })).catch(() => {});
+      if (made.length > 0) return router.push(`/c/${made[0]}?new=1`);
       setError(friendlyError(e));
       setBusy(null);
     }
@@ -513,6 +542,66 @@ export function NewCallForm() {
             </span>
           </p>
         </div>
+
+        <div className="mt-8 border-t border-white/10 pt-6" data-testid="ladder">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Ladder (optional)</p>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={ladder}
+              data-testid="ladder-toggle"
+              onClick={() => setLadder((v) => !v)}
+              className={`press rounded-full px-4 py-2 text-[14px] font-medium ${ladder ? "bg-accent text-ink" : "border border-white/20 text-paper hover:border-white/50"}`}
+            >
+              {ladder ? "Ladder on" : "Make it a ladder"}
+            </button>
+          </div>
+          <p className="mt-2 text-[14px] text-paper/60">Several calls on the same expiry at stepped targets, so followers can pick how far they believe.</p>
+          {ladder && (
+            <div className="mt-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="w-14 text-[13px] text-paper/60">Rungs</span>
+                {Array.from({ length: LADDER_MAX - LADDER_MIN + 1 }, (_, i) => i + LADDER_MIN).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={ladderSize === n}
+                    onClick={() => setLadderSize(n)}
+                    className={`press rounded-full px-3.5 py-1.5 text-[13px] ${ladderSize === n ? "bg-paper text-ink" : "border border-white/20"}`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="w-14 text-[13px] text-paper/60">Step</span>
+                {[1, 2, 5].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={ladderStep === s}
+                    onClick={() => setLadderStep(s)}
+                    className={`press rounded-full px-3.5 py-1.5 text-[13px] ${ladderStep === s ? "bg-paper text-ink" : "border border-white/20"}`}
+                  >
+                    {s}%
+                  </button>
+                ))}
+              </div>
+              <ol className="num flex flex-wrap gap-2 text-[15px]" data-testid="ladder-rungs">
+                {rungs.map((t, i) => (
+                  <li key={t} className="rounded-xl bg-white/5 px-3 py-2">
+                    <span className="text-paper/50">{i + 1}.</span> {asset} {direction} {usd(t)}
+                  </li>
+                ))}
+              </ol>
+              {!ladderOk && <p className="text-[13px] text-fade">Every rung must be on the {direction === "above" ? "upside" : "downside"} of spot and within ±50%.</p>}
+              <p className="text-[13px] text-paper/55">
+                {rungs.length} calls × {liquidityNum || 0} mUSDC = {totalDeposit.toLocaleString("en-US")} mUSDC deposit. Each rung is its own market and counts as one call in the limits.
+              </p>
+            </div>
+          )}
+        </div>
       </section>
 
       <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
@@ -536,7 +625,7 @@ export function NewCallForm() {
         <dl className="rounded-[24px] border border-ink/15 p-5 text-[15px]">
           {[
             ["Fair opening price (σ 30d)", oddsBps !== null ? `${oddsBps.toLocaleString("en-US")} bps` : "—"],
-            ["You deposit", `${liquidityNum > 0 ? liquidityNum.toLocaleString("en-US") : 0} mUSDC`],
+            ["You deposit", `${totalDeposit > 0 ? totalDeposit.toLocaleString("en-US") : 0} mUSDC${rungs.length > 1 ? ` (${rungs.length} calls)` : ""}`],
             ["Network fees & rent", "Paid by Crier relayer"],
             ["Your fee on every trade", "1% → 80% to you"],
           ].map(([k, v]) => (
@@ -566,10 +655,10 @@ export function NewCallForm() {
             ) : wallet.status !== "ready" ? (
               "Setting up your wallet…"
             ) : notEnough ? (
-              `Needs ${liquidityNum.toLocaleString("en-US")} mUSDC`
+              `Needs ${totalDeposit.toLocaleString("en-US")} mUSDC`
             ) : (
               <>
-                Sign &amp; publish call <ArrowRight className="h-5 w-5" />
+                {rungs.length > 1 ? `Sign & publish ${rungs.length} calls` : "Sign & publish call"} <ArrowRight className="h-5 w-5" />
               </>
             ))}
         </button>

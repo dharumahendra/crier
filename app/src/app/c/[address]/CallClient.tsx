@@ -15,6 +15,7 @@ import { Star } from "@/components/ui";
 import { HOUSE_CALLER } from "@/lib/env";
 import { BackYourCall, CallerStakeBadge, useCallerStake } from "@/components/CallerStake";
 import { useActiveWallet } from "@/wallet/WalletContext";
+import { LadderStrip } from "@/components/LadderStrip";
 
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
 
@@ -141,6 +142,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
               <CallerStakeBadge stake={stake} />
             </div>
             <ThesisQuote thesis={social.data?.thesis ?? null} callerName={name} />
+            <LadderStrip call={call} calls={data?.calls ?? []} />
           </header>
 
           <div className="space-y-4 lg:col-start-1 lg:row-start-2">

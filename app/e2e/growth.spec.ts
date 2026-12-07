@@ -159,6 +159,36 @@ test("B3 follow a caller and filter the board", async ({ page }) => {
   await expect(page.getByTestId("leaderboard").locator("tbody tr").first().getByTestId("follow")).toHaveText("Follow", { timeout: 20_000 });
 });
 
+// D3: one form makes a 3-rung ladder; each call page links the others.
+test("D3 ladder of three calls", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "one chain run per suite");
+  test.setTimeout(8 * 60_000);
+  await page.goto("/new");
+  await engage(page);
+  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
+  await expect(page.getByTestId("target")).not.toHaveValue("");
+  await page.getByRole("radio", { name: "1h", exact: true }).click();
+  await page.getByTestId("ladder-toggle").click();
+  await expect(page.getByTestId("ladder-rungs").locator("li")).toHaveCount(3);
+  await expect(page.getByTestId("create-submit")).toContainText("publish 3 calls", { timeout: 60_000 });
+  await expect(page.getByTestId("create-submit")).toBeEnabled({ timeout: 60_000 });
+  await page.getByTestId("create-submit").click();
+  await page.waitForURL(/\/c\/\w+/, { timeout: 5 * 60_000 });
+
+  const strip = page.getByTestId("ladder-strip");
+  await expect(strip.locator("li")).toHaveCount(3, { timeout: 60_000 });
+  await expect(strip.locator('[aria-current="page"]')).toHaveCount(1);
+  const first = page.url();
+  const third = strip.locator("li").nth(2).locator("a");
+  const thirdTarget = ((await third.locator("span").first().innerText()).match(/\$[\d,.]+/) ?? [""])[0];
+  await third.click();
+  await expect(page).not.toHaveURL(first, { timeout: 60_000 });
+  await expect(page.getByTestId("call-headline")).toContainText(thirdTarget, { timeout: 60_000 });
+  await expect(page.getByTestId("ladder-strip").locator('[aria-current="page"]')).toContainText(thirdTarget, { timeout: 60_000 });
+  await page.screenshot({ path: "../target/e2e-ladder.png" });
+});
+
 // B2: record card renders as a PNG and the profile links to it.
 test("B2 record card image", async ({ page, request }) => {
   await page.goto("/callers");
