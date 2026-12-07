@@ -9,6 +9,7 @@ import { explorerTx } from "@/lib/env";
 import { friendlyError } from "@/lib/txError";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { usePortfolio } from "@/components/usePortfolio";
+import { fmtPnl, pnlTone, usePnl } from "@/components/usePnl";
 import { useNow } from "@/components/hooks";
 import { hms } from "@/components/format";
 import { SideChip } from "@/components/Social";
@@ -37,7 +38,7 @@ function Holding({ p }: { p: PortfolioPosition }) {
   );
 }
 
-function Row({ p, now }: { p: PortfolioPosition; now: number }) {
+function Row({ p, now, pnl }: { p: PortfolioPosition; now: number; pnl?: number }) {
   const status =
     p.status === "live" ? (
       <span suppressHydrationWarning>{hms(p.endTs, now)}</span>
@@ -62,6 +63,11 @@ function Row({ p, now }: { p: PortfolioPosition; now: number }) {
         <Holding p={p} />
         <span className="num text-right text-[14px] group-hover:text-paper">
           {p.status === "live" && p.valueUsdc !== null && <span className="mr-3">≈ {n2(p.valueUsdc)} mUSDC</span>}
+          {pnl !== undefined && (
+            <span className={`mr-3 font-bold ${pnlTone(pnl)} group-hover:text-paper`} data-testid="position-pnl" title="mUSDC out + value now − mUSDC in">
+              {fmtPnl(pnl)}
+            </span>
+          )}
           {status}
         </span>
       </Link>
@@ -130,6 +136,7 @@ export function PortfolioClient() {
   const wallet = useActiveWallet();
   const now = useNow();
   const { owner, positions, totals, loading, error, reload } = usePortfolio();
+  const pnl = usePnl(owner, positions);
   const [tab, setTab] = useState<Tab>("open");
   const [steps, setSteps] = useState<Step[] | null>(null);
 
@@ -202,6 +209,17 @@ export function PortfolioClient() {
                   {totals ? `${n2(totals.claimableUsdc)} mUSDC` : "…"}
                 </dd>
               </div>
+              <div className="border-t border-white/10 pt-4" data-testid="pnl-total">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-paper/70">P&amp;L, all time</dt>
+                  <dd className={`num font-bold ${pnl ? pnlTone(pnl.total) : ""}`}>{pnl ? `${fmtPnl(pnl.total)} mUSDC` : "…"}</dd>
+                </div>
+                {pnl && (
+                  <p className="num mt-1 text-right text-[12px] text-paper/55">
+                    {fmtPnl(pnl.held)} on positions held · {fmtPnl(pnl.closed)} closed
+                  </p>
+                )}
+              </div>
               <div className="flex justify-between gap-4 border-t border-white/10 pt-4">
                 <dt className="text-paper/70">Open positions</dt>
                 <dd className="num">{totals ? totals.open : "…"}</dd>
@@ -259,7 +277,7 @@ export function PortfolioClient() {
             ) : (
               <ul className="mt-2">
                 {shown.map((p) => (
-                  <Row key={p.call} p={p} now={now} />
+                  <Row key={p.call} p={p} now={now} pnl={pnl?.byMarket.get(p.market)} />
                 ))}
               </ul>
             )}

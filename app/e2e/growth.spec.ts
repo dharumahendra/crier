@@ -74,6 +74,9 @@ test("A1 portfolio empty, then lists a new position", async ({ page }, info) => 
   await expect(row).toBeVisible({ timeout: 60_000 });
   await expect(row).toContainText("YES");
   await expect(row).toContainText("≈");
+  // A1 stage 2: P&L from the wallet's own swaps (F3 index); a fresh Back is slightly negative after fees.
+  await expect(row.getByTestId("position-pnl")).toHaveText(/^[+−]?\d+\.\d\d$/, { timeout: 60_000 });
+  await expect(page.getByTestId("pnl-total")).toContainText("mUSDC", { timeout: 60_000 });
   await page.screenshot({ path: "../target/e2e-portfolio.png", fullPage: true });
 });
 
