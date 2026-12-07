@@ -32,17 +32,17 @@ The value of each `*_SECRET_KEY` is the JSON byte array from the keypair file: `
 
 - **App on Vercel:** https://crier-sol.vercel.app (project `app`, root directory `app`). Production env: `NEXT_PUBLIC_SITE_URL`, `RPC_URL` (Helius devnet), `RPC_FALLBACK_URLS`, `RELAYER_SECRET_KEY`, `DRIP_SECRET_KEY`. Rate limits and daily budgets are shared across instances through Upstash Redis (`UPSTASH_REDIS_REST_URL`/`TOKEN`, free plan).
 - **Keeper on Railway:** service `@crier/keeper` with `HOUSE_CALLS=1`. It costs about $0.05/day (~160 MB RAM).
-- The Railway `@crier/app` service has no active deployment (`railway down`) to save credit. Its GitHub source is disconnected, so pushes do not redeploy it.
+- Moved to a new Railway account on 7 Dec 2026 (project `crier-project`, id `1d2ff5f4-…`). Only the keeper moved; the app runs on Vercel. Nothing to migrate besides config: calls, caller records and fees live on-chain, and the keeper is stateless (house-call pacing is read from chain).
 
 ## Railway reference
 
-Project `crier-project`, services `@crier/app` (inactive) and `@crier/keeper`, both from the GitHub repo, root directory = repo root.
+Project `crier-project`, service `@crier/keeper`, root directory = repo root.
 
 - `railpack.json` forces the Node provider (the root `Cargo.toml` otherwise makes Railpack pick Rust, and `pnpm` is missing).
-- Auto-deploy: both services track `main` on GitHub. Watch paths live in the service settings (config-as-code `railway.json` is deprecated): app `/app/**`, keeper `/keeper/**`, both also `/packages/core/**`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/railpack.json`. Set them with `railway api` (`serviceInstanceUpdate` with `input.watchPatterns`); pass variables via `--variables @file.json`, because Windows PowerShell 5.1 strips the inner quotes of `--var` JSON.
-- `@crier/app`: build `pnpm --filter @crier/app build`, start `pnpm --filter @crier/app start`, `NEXT_PUBLIC_SITE_URL` = the Railway domain.
-- `@crier/keeper`: start `pnpm --filter @crier/keeper start`, variable `RAILPACK_BUILD_CMD=true` (no build step; runs with `tsx`).
-- Manual deploy from a clean tree: `git archive HEAD` to a temp dir, then `railway up <dir> --path-as-root -s <service>`.
+- Auto-deploy: the keeper tracks `main` on GitHub once the repo is connected (`serviceConnect` mutation; the Railway account needs GitHub access to the repo first). Watch paths live in the service settings (config-as-code `railway.json` is deprecated): `/keeper/**`, `/packages/core/**`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/railpack.json`. Set them with `railway api` (`serviceInstanceUpdate` with `input.watchPatterns`); pass variables via `--variables @file.json`, because Windows PowerShell 5.1 strips the inner quotes of `--var` JSON.
+- `@crier/keeper`: start `pnpm --filter @crier/keeper start`, variables `KEEPER_SECRET_KEY`, `RPC_URL`, `RPC_FALLBACK_URLS`, `HOUSE_CALLS=1`, `HOUSE_INTERVAL_MIN`, `RAILPACK_BUILD_CMD=true` (no build step; runs with `tsx`).
+- Run only one keeper with `HOUSE_CALLS=1`: two keepers on the same key can both create a house call in the same scan. Extra resolve-only keepers are harmless.
+- Manual deploy from a clean tree: `git archive HEAD` to a temp dir (extract with Windows `tar.exe`; Git's GNU tar cannot read `C:` paths), then `railway up <dir> --path-as-root -s <service>`.
 
 ## After deploy
 
