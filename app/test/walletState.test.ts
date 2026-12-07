@@ -31,6 +31,13 @@ describe("resolveSigner", () => {
     });
   });
 
+  it("treats every wallet the same way", () => {
+    for (const name of ["Solflare", "Phantom", "Backpack", "MetaMask"]) {
+      expect(resolveSigner({ ...base, selected: name, selectedReady: true, connecting: true }).kind).toBe("pending");
+      expect(resolveSigner({ ...base, selected: name, selectedReady: true, connected: true }).kind).toBe("connected");
+    }
+  });
+
   it("ignores a remembered wallet that is not installed in this browser", () => {
     expect(resolveSigner({ ...base, selected: "Phantom", selectedReady: false })).toEqual({ kind: "burner" });
   });
@@ -56,6 +63,23 @@ describe("connectErrorText", () => {
     );
     expect(connectErrorText("MetaMask", { name: "WalletConnectionError", message: "", error: { code: 4001 } })).toBe(
       "MetaMask connection was cancelled. You're on the instant wallet.",
+    );
+  });
+
+  it("recognises rejection wording from other wallets", () => {
+    for (const [wallet, message] of [
+      ["Phantom", "User rejected the request."],
+      ["Backpack", "Approval Denied"],
+      ["Solflare", "User declined the connection"],
+      ["Backpack", "Request cancelled"],
+    ]) {
+      expect(connectErrorText(wallet, { name: "WalletConnectionError", message })).toBe(
+        `${wallet} connection was cancelled. You're on the instant wallet.`,
+      );
+    }
+    // the reason may sit only on the wrapped wallet error
+    expect(connectErrorText("Phantom", { name: "WalletConnectionError", message: "", error: { message: "User rejected" } })).toBe(
+      "Phantom connection was cancelled. You're on the instant wallet.",
     );
   });
 
