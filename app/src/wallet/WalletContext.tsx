@@ -29,6 +29,7 @@ import {
 import { toast } from "@/components/Toast";
 import { WalletReadyState, type Adapter, type WalletError, type WalletName } from "@solana/wallet-adapter-base";
 import { connectErrorText, isConnectError, resolveSigner, type Signer } from "./state";
+import { signOnDevnet, type AdapterLike } from "./devnetSign";
 
 /** "pending": the visitor picked a wallet that is not connected (yet); nothing signs. */
 export type WalletKind = Signer["kind"];
@@ -252,6 +253,10 @@ function Inner({ children }: { children: ReactNode }) {
       if (signer.kind === "pending") throw new Error(`Connect ${signer.name} first, or switch to the instant wallet.`);
       if (kind === "connected") {
         if (!adapter.signTransaction) throw new Error("This wallet cannot sign transactions.");
+        if (adapter.wallet) {
+          const onDevnet = await signOnDevnet(adapter.wallet.adapter as unknown as AdapterLike, tx);
+          if (onDevnet) return onDevnet;
+        }
         return adapter.signTransaction(tx);
       }
       if (!burner) throw new Error("Wallet is still loading.");
