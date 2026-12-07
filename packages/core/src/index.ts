@@ -22,3 +22,4 @@ export * from "./cost";
 export * from "./kv";
 export * from "./hedge";
 export * from "./vaults";
+export * from "./kvExport";
