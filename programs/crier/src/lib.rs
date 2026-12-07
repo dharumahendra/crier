@@ -49,4 +49,40 @@ pub mod crier {
     pub fn admin_resolve_stale(ctx: Context<AdminResolveStale>, yes_wins: bool) -> Result<()> {
         instructions::stale::admin_resolve_stale_handler(ctx, yes_wins)
     }
+
+    pub fn stake_on_call(ctx: Context<StakeOnCall>, amount: u64) -> Result<()> {
+        instructions::stake::stake_on_call_handler(ctx, amount)
+    }
+
+    pub fn settle_stake(ctx: Context<SettleStake>) -> Result<()> {
+        instructions::stake::settle_stake_handler(ctx)
+    }
+
+    pub fn copy_open(ctx: Context<CopyOpen>, amount_per_call: u64, max_open: u8, fade: bool, deposit: u64) -> Result<()> {
+        instructions::copy::copy_open_handler(ctx, amount_per_call, max_open, fade, deposit)
+    }
+
+    pub fn copy_update(ctx: Context<CopyUpdate>, amount_per_call: u64, max_open: u8, fade: bool, active: bool) -> Result<()> {
+        instructions::copy::copy_update_handler(ctx, amount_per_call, max_open, fade, active)
+    }
+
+    pub fn copy_deposit(ctx: Context<CopyFunds>, amount: u64) -> Result<()> {
+        instructions::copy::copy_deposit_handler(ctx, amount)
+    }
+
+    pub fn copy_withdraw(ctx: Context<CopyFunds>, amount: u64) -> Result<()> {
+        instructions::copy::copy_withdraw_handler(ctx, amount)
+    }
+
+    pub fn copy_close(ctx: Context<CopyClose>) -> Result<()> {
+        instructions::copy::copy_close_handler(ctx)
+    }
+
+    pub fn copy_execute(ctx: Context<CopyExecute>) -> Result<()> {
+        instructions::copy::copy_execute_handler(ctx)
+    }
+
+    pub fn copy_settle(ctx: Context<CopySettle>) -> Result<()> {
+        instructions::copy::copy_settle_handler(ctx)
+    }
 }

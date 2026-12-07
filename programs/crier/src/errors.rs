@@ -44,4 +44,22 @@ pub enum CrierError {
     NoFees,
     #[msg("Target price must be positive")]
     InvalidTarget,
+    #[msg("Amount must be positive")]
+    ZeroAmount,
+    #[msg("Stake window closed (first 10 minutes of the call)")]
+    StakeWindowClosed,
+    #[msg("Call is not settled yet")]
+    NotSettled,
+    #[msg("Copy window closed (first 10 minutes of the call)")]
+    CopyWindowClosed,
+    #[msg("Copy vault is paused")]
+    CopyPaused,
+    #[msg("Too many open copied positions")]
+    CopyTooManyOpen,
+    #[msg("Invalid copy settings")]
+    BadCopySettings,
+    #[msg("Copy vault still has open positions")]
+    CopyStillOpen,
+    #[msg("Call belongs to another caller")]
+    WrongCaller,
 }

@@ -20,3 +20,24 @@ pub const METAPLEX_METADATA_MAX_LEN: usize = 679;
 /// Observed in LiteSVM against the devnet binary: one metadata create draws
 /// 15_115_600 lamports = rent(607 B) 5_115_600 + 10_000_000 fee.
 pub const METAPLEX_CREATE_FEE_LAMPORTS: u64 = 10_000_000;
+
+/// B1 stage 2: stake escrow per call. `["stake", call]` holds the record,
+/// `["stake_vault", call]` the locked mUSDC (authority = the stake PDA).
+pub const STAKE_SEED: &[u8] = b"stake";
+pub const STAKE_VAULT_SEED: &[u8] = b"stake_vault";
+/// A stake counts as conviction only when placed right after the call is made.
+pub const STAKE_WINDOW_SECS: i64 = 10 * 60;
+
+/// D2: copy-back. `["copy", follower, caller]` holds the rules; the data-less,
+/// System-owned `["copy_trader", vault]` PDA signs pm-AMM swaps and owns the tokens.
+pub const COPY_SEED: &[u8] = b"copy";
+pub const COPY_TRADER_SEED: &[u8] = b"copy_trader";
+pub const COPY_POS_SEED: &[u8] = b"copy_pos";
+/// Copies run only this soon after the call opens (the opening price is the reference).
+pub const COPY_WINDOW_SECS: i64 = 10 * 60;
+/// Hard cap on open copied positions per vault.
+pub const COPY_MAX_OPEN: u8 = 3;
+/// Max average-price slippage vs the call's opening price, in bps. Measured on a\n/// 100 mUSDC market: Back 5 mUSDC = 4.3%, Fade 10 mUSDC = 2.5% (price impact).
+pub const COPY_SLIPPAGE_BPS: u64 = 500;
+/// pm-AMM swap fee on the USDC leg (2%), in bps.
+pub const PM_SWAP_FEE_BPS: u64 = 200;

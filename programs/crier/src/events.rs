@@ -33,3 +33,28 @@ pub struct FeesWithdrawn {
     pub to_caller: u64,
     pub to_treasury: u64,
 }
+
+#[event]
+pub struct StakeAdded {
+    pub call: Pubkey,
+    pub caller: Pubkey,
+    pub amount: u64,
+    pub total: u64,
+}
+
+#[event]
+pub struct StakeSettled {
+    pub call: Pubkey,
+    pub caller: Pubkey,
+    pub amount: u64,
+    /// true: back to the caller (won, or stale/admin-settled); false: to the treasury.
+    pub returned: bool,
+}
+
+#[event]
+pub struct CopyExecuted {
+    pub vault: Pubkey,
+    pub call: Pubkey,
+    pub amount_in: u64,
+    pub fade: bool,
+}

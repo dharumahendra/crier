@@ -103,3 +103,48 @@ pub struct Call {
     pub thesis_hash: [u8; 32],
     pub bump: u8,
 }
+
+/// B1 stage 2: mUSDC a caller locked on its own call until it settles.
+#[account]
+#[derive(InitSpace)]
+pub struct Stake {
+    pub call: Pubkey,
+    pub caller: Pubkey,
+    pub amount: u64,
+    pub created_ts: i64,
+    pub bump: u8,
+    pub vault_bump: u8,
+}
+
+/// D2: a follower's standing order to back (or fade) every new call of one caller.
+#[account]
+#[derive(InitSpace)]
+pub struct CopyVault {
+    pub follower: Pubkey,
+    pub caller: Pubkey,
+    /// mUSDC (raw) spent on each copied call.
+    pub amount_per_call: u64,
+    /// 1..=COPY_MAX_OPEN copied positions not yet settled.
+    pub max_open: u8,
+    pub open: u8,
+    /// false = Back (buy YES), true = Fade (buy NO).
+    pub fade: bool,
+    pub active: bool,
+    pub executed: u32,
+    pub bump: u8,
+    pub trader_bump: u8,
+}
+
+/// D2: one copied call; its existence stops a second execution for the same call.
+#[account]
+#[derive(InitSpace)]
+pub struct CopyPosition {
+    pub vault: Pubkey,
+    pub call: Pubkey,
+    pub market: Pubkey,
+    /// Paid the rent of this record and the trader's YES/NO accounts; refunded at settle.
+    pub payer: Pubkey,
+    pub amount_in: u64,
+    pub created_ts: i64,
+    pub bump: u8,
+}
