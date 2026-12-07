@@ -7,7 +7,7 @@ import type { Trade } from "@crier/core";
  *   independent  everyone else
  */
 export type Origin = "builder" | "self" | "independent";
-export type WalletType = "burner" | "connected" | "other";
+export type WalletType = "burner" | "connected" | "copy" | "other";
 
 export interface LedgerRow {
   signature: string;
@@ -19,6 +19,8 @@ export interface LedgerRow {
   usdc: number;
   origin: Origin;
   wallet: WalletType;
+  /** Copy-vault trades: signed by the vault's trader PDA on behalf of this follower. */
+  follower?: string;
 }
 
 export interface OriginTotals {
@@ -46,24 +48,27 @@ export const tradeLabel = (d: Trade["direction"]) => LABELS[d] ?? d;
 export function buildLedger(
   trades: Trade[],
   calls: { market: string; address: string; caller: string; headline: string }[],
-  opts: { builders: Set<string>; kinds: Map<string, "burner" | "connected"> },
+  opts: { builders: Set<string>; kinds: Map<string, "burner" | "connected">; copyTraders?: Map<string, string> },
 ): Ledger {
   const byMarket = new Map(calls.map((c) => [c.market, c]));
   const rows: LedgerRow[] = [];
   for (const tr of trades) {
     const c = byMarket.get(tr.market);
     if (!c) continue;
-    const origin: Origin = opts.builders.has(tr.trader) ? "builder" : tr.trader === c.caller ? "self" : "independent";
+    const follower = opts.copyTraders?.get(tr.trader);
+    const who = follower ?? tr.trader;
+    const origin: Origin = opts.builders.has(who) ? "builder" : who === c.caller ? "self" : "independent";
     rows.push({
       signature: tr.signature,
       blockTime: tr.blockTime,
       call: c.address,
       headline: c.headline,
       trader: tr.trader,
-      label: tradeLabel(tr.direction),
+      label: follower ? `Copy ${tradeLabel(tr.direction)}` : tradeLabel(tr.direction),
       usdc: tr.usdc,
       origin,
-      wallet: opts.kinds.get(tr.trader) ?? "other",
+      wallet: follower ? "copy" : (opts.kinds.get(tr.trader) ?? "other"),
+      ...(follower ? { follower } : {}),
     });
   }
   rows.sort((a, b) => (b.blockTime ?? 0) - (a.blockTime ?? 0) || a.signature.localeCompare(b.signature));

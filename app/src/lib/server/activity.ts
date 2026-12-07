@@ -1,9 +1,10 @@
 import "server-only";
 import { PublicKey } from "@solana/web3.js";
-import { callerAuthorityUsdc, parseTrades, parseTxFlows, tokenAmount, toUsdc, totals, type Flow, type Trade } from "@crier/core";
+import { callerAuthorityUsdc, copyTraderPda, fetchCopyVaults, parseTrades, parseTxFlows, tokenAmount, toUsdc, totals, type Flow, type Trade } from "@crier/core";
 import { cached } from "./cache";
 import { getSnapshot, withRpc } from "./chain";
 import { getStore } from "./limits";
+import { getKv } from "./kv";
 import { buildLedger, type Ledger } from "@/lib/ledger";
 import { HOUSE_CALLER } from "@/lib/env";
 import { buildTape, type TapeItem } from "@/lib/tape";
@@ -141,7 +142,17 @@ export function getStats(): Promise<StatsDto> {
         kinds.set(w, "burner");
       }
     }
-    const ledger = buildLedger(trades, snap.calls, { builders: BUILDER_WALLETS, kinds });
+    const vaults = await withRpc((c) => fetchCopyVaults(c, {})).catch(() => []);
+    const copyTraders = new Map(vaults.map((v) => [copyTraderPda(v.address).toBase58(), v.follower.toBase58()]));
+    // Closed vaults vanish from chain: remember each trader PDA so its old trades keep their label.
+    const kv = getKv();
+    for (const [pda, follower] of copyTraders) await kv.setStr(`copytrader:${pda}`, follower);
+    for (const w of t.traders) {
+      if (copyTraders.has(w) || kinds.has(w)) continue;
+      const follower = await kv.getStr(`copytrader:${w}`);
+      if (follower) copyTraders.set(w, follower);
+    }
+    const ledger = buildLedger(trades, snap.calls, { builders: BUILDER_WALLETS, kinds, copyTraders });
     const callers = Object.keys(snap.callers);
     const infos = await withRpc((c) => c.getMultipleAccountsInfo(callers.map((k) => callerAuthorityUsdc(new PublicKey(k)))));
     const unwithdrawn = infos.reduce((s, i) => s + toUsdc(tokenAmount(i?.data) ?? 0n), 0);

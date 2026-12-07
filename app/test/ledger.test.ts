@@ -54,6 +54,19 @@ describe("buildLedger", () => {
     expect(ledger.byOrigin.builder).toEqual({ trades: 1, volumeUsdc: 1, traders: 1 });
   });
 
+  it("labels copy-vault trades and judges them by the follower", () => {
+    const l = buildLedger([t({ signature: "x", trader: "PDA1" }), t({ signature: "y", trader: "PDA2", direction: "usdcToNo" })], calls, {
+      builders: new Set(["BUILDER"]),
+      kinds: new Map([["BOB", "connected"]]),
+      copyTraders: new Map([
+        ["PDA1", "BOB"],
+        ["PDA2", "BUILDER"],
+      ]),
+    });
+    expect(l.rows.find((r) => r.signature === "x")).toMatchObject({ label: "Copy Back", trader: "PDA1", follower: "BOB", wallet: "copy", origin: "independent" });
+    expect(l.rows.find((r) => r.signature === "y")).toMatchObject({ label: "Copy Fade", follower: "BUILDER", origin: "builder" });
+  });
+
   it("drops trades on markets that are not Crier calls", () => {
     const l = buildLedger([t({ market: "OTHER" })], calls, { builders: new Set(), kinds: new Map() });
     expect(l.rows).toEqual([]);
