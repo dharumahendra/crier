@@ -82,7 +82,7 @@ function Letters({ text, delay = 0 }: { text: string; delay?: number }) {
   );
 }
 
-/** Back/Fade switch in the hero: odds from a real open call, flips every 2.4 s; links to the callers list. */
+/** Back/Fade switch in the hero: odds from a real open call, flips every 2.4 s; links to the live calls board. */
 function HeroSwitch({ call }: { call: CallView | null }) {
   const [fade, setFade] = useState(false);
   useEffect(() => {
@@ -126,7 +126,7 @@ function HeroSwitch({ call }: { call: CallView | null }) {
     </span>
   );
   return (
-    <Link href="/callers" aria-label="Browse callers" className="shrink-0">
+    <Link href="/#live" aria-label="See live calls" className="shrink-0">
       {body}
     </Link>
   );
