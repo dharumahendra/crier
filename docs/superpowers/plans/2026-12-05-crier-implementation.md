@@ -246,15 +246,16 @@ Urutan langkah: spec §4.3. Akun: `caller` (signer), `payer` (signer, relayer), 
 
 ### T4.4 Runbook Stale
 - [x] `scripts/admin-resolve-stale.ts`: daftar call Open yang melewati window, `mark_stale` lalu `admin_resolve_stale` dengan harga Pyth dari tx/arsip yang tercatat; alasan ditulis di `docs/stale-log.md`. Commit.
+- [x] **Diganti 8 Des (B4):** jalur admin dihapus dari program. Siapa pun (keeper) menyelesaikan call Open/Stale dengan `resolve_call_exact`: harga Pyth pertama setelah `end_ts` (`prev_publish_time < end_ts <= publish_time`), terverifikasi penuh. `scripts/missed-calls.ts` hanya membaca. Lihat `docs/uat.md` F-21, F-26.
 
 ---
 
 ## Fase 5 · Launch, UAT, submit (Sel 8 Des siang → Rab 9 Des 03:00 WIB)
 
 - [ ] Soft launch **Sen 7 Des siang** (user sebagai caller pertama, lalu komunitas); keeper harus sudah hidup.
-- [ ] UAT gelombang 1 & 2 (spec §10); catat temuan di `docs/uat.md`.
+- [x] UAT gelombang 1 & 2 (spec §10); catat temuan di `docs/uat.md`.
 - [x] P1 jika waktu cukup: leaderboard (FR-30), Follow di Phoenix `https://www.phoenix.trade/<SYMBOL>` + mark price dari `GET https://perp-api.phoenix.trade/exchange/markets` (FR-34/35).
-- [ ] README: apa yang dibangun selama hackathon vs yang dipakai (pm-AMM, burner kit), arsitektur, batasan jujur (window Pyth, jalur Stale, devnet only), metodologi traksi, angka traksi dengan link explorer.
+- [x] README: apa yang dibangun selama hackathon vs yang dipakai (pm-AMM, burner kit), arsitektur, batasan jujur (window Pyth, jalur Stale, devnet only), metodologi traksi, angka traksi dengan link explorer.
 - [ ] Video demo ≤ 3 menit.
 - [ ] Regresi akhir 3× E2E, lalu submit ≥ 1 jam sebelum 04:00 WIB.
 
