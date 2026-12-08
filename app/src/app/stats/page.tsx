@@ -5,6 +5,7 @@ import { getCommunity } from "@/lib/server/community";
 import { explorerAddress, explorerTx, G2_ENABLED } from "@/lib/env";
 import type { LedgerRow, Origin } from "@/lib/ledger";
 import { CRIER_PROGRAM_ID, PM_AMM_PROGRAM_ID } from "@crier/core";
+import { DailyVolume, type DayRow } from "./DailyVolume";
 
 export const metadata: Metadata = { title: "Traction" };
 export const dynamic = "force-dynamic";
@@ -21,20 +22,6 @@ function ago(t: number | null, now: number) {
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   if (s < DAY) return `${Math.floor(s / 3600)}h`;
   return `${Math.floor(s / DAY)}d`;
-}
-
-/** mUSDC volume per UTC day for the last `days` days, oldest first. */
-function dailyVolume(rows: LedgerRow[], now: number, days = 14) {
-  const today = Math.floor(now / DAY);
-  const out = Array.from({ length: days }, (_, i) => ({ day: today - days + 1 + i, usdc: 0 }));
-  for (const r of rows) {
-    if (!r.blockTime) continue;
-    const slot = out.find((d) => d.day === Math.floor(r.blockTime! / DAY));
-    if (slot) slot.usdc += r.usdc;
-  }
-  // Start at the first day with any trade, so a young project is not a row of empty bars.
-  const first = out.findIndex((d) => d.usdc > 0);
-  return first > 0 ? out.slice(Math.min(first, days - 7)) : out;
 }
 
 function Figure({ label, value, sub, testId }: { label: string; value: string; sub: string; testId: string }) {
@@ -65,8 +52,16 @@ export default async function StatsPage() {
   const rows = s.ledger.rows;
   const backs = rows.filter((r) => r.label === "Back").length;
   const fades = rows.filter((r) => r.label === "Fade").length;
-  const days = dailyVolume(rows, now);
-  const maxDay = Math.max(1, ...days.map((d) => d.usdc));
+  const dayRows: DayRow[] = rows
+    .filter((r) => r.blockTime)
+    .map((r) => ({
+      t: r.blockTime!,
+      usdc: r.usdc,
+      trader: r.trader,
+      follower: r.follower,
+      call: r.call,
+      asset: r.headline.startsWith("SOL") ? "SOL" : r.headline.startsWith("BTC") ? "BTC" : null,
+    }));
   const kinds = [
     { label: "Instant wallet (in-browser)", value: s.traders.burner, color: "#FF6000" },
     { label: "Own wallet (Solflare, Phantom, Backpack…)", value: s.traders.connected, color: "#FFA559" },
@@ -128,28 +123,9 @@ export default async function StatsPage() {
             </p>
           )}
 
-          <div className="mt-12 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <section className="rounded-[28px] bg-char p-6 sm:p-8" aria-label="Daily volume">
-              <h2 className="display text-[26px]">Daily volume (mUSDC)</h2>
-              <div className="mt-8 flex h-56 items-end gap-2">
-                {days.map((d, i) => (
-                  <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                    <span className="num text-[11px] text-paper/50">{d.usdc > 0 ? n(d.usdc) : ""}</span>
-                    <div
-                      title={`${new Date(d.day * DAY * 1000).toISOString().slice(0, 10)}: ${n(d.usdc, 2)} mUSDC`}
-                      className={`w-full rounded-lg ${i === days.length - 1 ? "bg-accent" : "bg-char-2"}`}
-                      style={{ height: `${Math.max(3, (d.usdc / maxDay) * 100)}%` }}
-                    />
-                    <span className="font-mono text-[11px] text-paper/50">
-                      {new Date(d.day * DAY * 1000).toLocaleDateString("en-US", { day: "numeric", timeZone: "UTC" })}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-3 font-mono text-[11px] text-paper/40">Day of month, UTC. Today in orange.</p>
-            </section>
+          <DailyVolume rows={dayRows} now={now} />
 
-            <section className="rounded-[28px] bg-char p-6 sm:p-8" aria-label="Wallets by kind">
+          <div className="mt-12 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">            <section className="rounded-[28px] bg-char p-6 sm:p-8" aria-label="Wallets by kind">
               <h2 className="display text-[26px]">Wallets by kind</h2>
               <svg viewBox="0 0 200 200" className="mx-auto mt-6 h-48 w-48 -rotate-90" aria-hidden>
                 <circle cx="100" cy="100" r={R} fill="none" stroke="#2A2A2A" strokeWidth="26" />
