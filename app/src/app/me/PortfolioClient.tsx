@@ -234,7 +234,8 @@ function ClaimSheet({ steps, balance, onConfirm, onRetry, onClose }: { steps: St
 /* ---------------- Side cards ---------------- */
 
 function TelegramCard() {
-  const { state, busy, link } = useTelegram();
+  const { state, busy, link, pending } = useTelegram();
+  const [copied, setCopied] = useState(false);
   if (!state?.enabled) return null;
   return (
     <section id="telegram" aria-label="Telegram alerts" className="scroll-mt-32 rounded-[22px] border-2 border-paper/80 p-6" data-testid="telegram-link">
@@ -246,9 +247,35 @@ function TelegramCard() {
       ) : (
         <>
           <p className="mt-3 text-[15px] text-paper/80">Get a ping when a call you hold settles, or a caller you follow posts.</p>
-          <button type="button" disabled={busy} onClick={() => void link()} className="press mt-4 h-12 w-full rounded-full bg-char text-[15px] font-semibold hover:bg-white/15 disabled:opacity-50">
-            {busy ? "Opening Telegram…" : `Connect ${state.bot ? `@${state.bot}` : "Telegram"}`}
-          </button>
+          {pending ? (
+            <div className="mt-4 space-y-3" data-testid="telegram-pending">
+              <a
+                href={pending.url}
+                target="_blank"
+                rel="noreferrer"
+                className="press flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent text-[15px] font-semibold text-ink hover:bg-accent-deep"
+                data-testid="telegram-open"
+              >
+                <Icon name="send" className="h-4 w-4" /> Open {state.bot ? `@${state.bot}` : "Telegram"}
+              </a>
+              <p className="text-[13px] text-paper/70">Tap Start in the bot. This page updates by itself once it is linked. The link works for 10 minutes.</p>
+              <p className="text-[13px] text-paper/70">If Telegram does not open, send this message to {state.bot ? `@${state.bot}` : "the bot"}:</p>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(pending.command).then(() => setCopied(true));
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-xl bg-char px-4 py-3 text-left"
+              >
+                <code className="num min-w-0 truncate text-[13px]">{pending.command}</code>
+                <span className="shrink-0 font-mono text-[11px] tracking-[0.12em] text-accent uppercase">{copied ? "Copied" : "Copy"}</span>
+              </button>
+            </div>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => void link()} className="press mt-4 h-12 w-full rounded-full bg-char text-[15px] font-semibold hover:bg-white/15 disabled:opacity-50">
+              {busy ? "Waiting for your wallet…" : `Connect ${state.bot ? `@${state.bot}` : "Telegram"}`}
+            </button>
+          )}
         </>
       )}
     </section>
