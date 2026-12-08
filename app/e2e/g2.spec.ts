@@ -27,7 +27,8 @@ test("G2 caller stakes on their own call", async ({ page }, info) => {
   await expect(box).toContainText("Add to your stake");
 
   // A visitor (fresh burner) sees the stake but not the box.
-  const other = await page.context().browser()!.newPage();
+  // An empty storage state, so a pre-funded E2E burner (E2E_STORAGE_STATE) does not carry over.
+  const other = await page.context().browser()!.newPage({ storageState: { cookies: [], origins: [] } });
   await other.goto(page.url());
   await expect(other.getByTestId("call-stake")).toContainText("Staked 2 mUSDC", { timeout: 60_000 });
   await expect(other.getByTestId("stake-your-call")).toHaveCount(0);
