@@ -1,15 +1,18 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { PublicKey } from "@solana/web3.js";
-import { callerAuthorityUsdc, sortFeed, tokenAmount, toUsdc, type CallView, type CallerRecord } from "@crier/core";
-import { CallRow, callerName } from "@/components/CallRow";
+import { sortFeed } from "@crier/core";
 import { useLivePrice, useNow, useSnapshot } from "@/components/hooks";
-import { hms, usd } from "@/components/format";
-import { ArrowRight, Asterisk, Kicker, Megaphone, Star } from "@/components/ui";
-import { useActiveWallet } from "@/wallet/WalletContext";
+import { hms } from "@/components/format";
+import { ArrowRight, ArrowUpRight, Asterisk, Kicker, Megaphone } from "@/components/ui";
 import { TradeTape } from "@/components/TradeTape";
 import { useFollowing } from "@/components/Follow";
+import { rankCallers, seasonOf } from "@/lib/season";
+import { Hero } from "@/components/landing/Hero";
+import { BoardRow, BoardStat } from "@/components/landing/Board";
+import { CallerCard } from "@/components/landing/CallerCard";
+import { Settlement } from "@/components/landing/Settlement";
+import { useHistory, useLanding } from "@/components/landing/data";
 
 type Filter = "all" | "following" | "SOL" | "BTC" | "soon" | "settled";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -21,7 +24,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "settled", label: "Settled" },
 ];
 const SOON_SECS = 3600;
-const cents = (p: number) => `${Math.round(p * 100)}¢`;
+const BOARD_ROWS = 6;
 
 interface Totals {
   trades: number;
@@ -72,104 +75,7 @@ function CountUp({ value, format }: { value: number; format: (n: number) => stri
 
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 const compact = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : n.toFixed(n >= 100 ? 0 : 1));
-
-function Letters({ text, delay = 0 }: { text: string; delay?: number }) {
-  return (
-    <span aria-label={text} className="inline-block">
-      {[...text].map((ch, i) => (
-        <span key={i} aria-hidden className="letter" style={{ animationDelay: `${delay + i * 60}ms` }}>
-          {ch}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** Back/Fade switch in the hero: odds from a real open call, flips every 2.4 s; links to the live calls board. */
-function HeroSwitch({ call }: { call: CallView | null }) {
-  const [fade, setFade] = useState(false);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => setFade((f) => !f), 2400);
-    return () => clearInterval(t);
-  }, []);
-  const y = call?.yesPrice ?? 0.5;
-  const body = (
-    <span
-      className="relative flex -rotate-[5deg] items-center rounded-full bg-paper"
-      style={{
-        ["--sw" as string]: "clamp(200px, 21vw, 370px)",
-        ["--sh" as string]: "clamp(96px, 10vw, 176px)",
-        ["--sp" as string]: "clamp(8px, 0.9vw, 14px)",
-        width: "var(--sw)",
-        height: "var(--sh)",
-        padding: "var(--sp)",
-      }}
-    >
-      <span
-        aria-hidden
-        className="knob absolute aspect-square rounded-full bg-accent"
-        style={{ top: "var(--sp)", bottom: "var(--sp)", left: "var(--sp)", transform: fade ? "translateX(calc(var(--sw) - 100% - 2 * var(--sp)))" : "none" }}
-      />
-      {/* Each label sits in a box exactly the knob's size at the knob's two resting spots, so the text is centred in the circle. */}
-      <span className="relative z-10 flex h-full w-full items-center justify-between text-center font-display leading-none">
-        <span
-          className={`flex aspect-square h-full flex-col items-center justify-center transition-colors duration-500 ${fade ? "text-accent" : "text-ink"}`}
-        >
-          <span className="block text-[clamp(12px,1.2vw,20px)] font-bold tracking-[0.12em]">↗ BACK</span>
-          <span className="block text-[clamp(22px,2.4vw,42px)] font-extrabold">{cents(y)}</span>
-        </span>
-        <span
-          className={`flex aspect-square h-full flex-col items-center justify-center transition-colors duration-500 ${fade ? "text-ink" : "text-accent"}`}
-        >
-          <span className="block text-[clamp(12px,1.2vw,20px)] font-bold tracking-[0.12em]">↘ FADE</span>
-          <span className="block text-[clamp(22px,2.4vw,42px)] font-extrabold">{cents(1 - y)}</span>
-        </span>
-      </span>
-    </span>
-  );
-  return (
-    <Link href="/#live" aria-label="See live calls" className="shrink-0">
-      {body}
-    </Link>
-  );
-}
-
-function Ticker({ label, value }: { label: string; value: string }) {
-  return (
-    <span className="ticker flex items-baseline gap-3 text-[13px] whitespace-nowrap uppercase lg:text-[15px]">
-      {label}
-      <span className="text-accent" suppressHydrationWarning>
-        {value}
-      </span>
-    </span>
-  );
-}
-
-function MobileCard({ call, now }: { call: CallView; now: number }) {
-  const y = call.yesPrice ?? 0.5;
-  return (
-    <div className="w-[86%] shrink-0 snap-center rounded-[26px] bg-ink p-5 text-paper">
-      <div className="flex items-center justify-between font-mono text-[12px]">
-        <span className="text-paper/70">{callerName(call.caller)}</span>
-        <span className="text-accent" suppressHydrationWarning>
-          {hms(call.endTs, now)}
-        </span>
-      </div>
-      <Link href={`/c/${call.address}`} className="display mt-6 block text-[38px]">
-        {call.headline}
-      </Link>
-      <div className="mt-6 grid grid-cols-2 gap-2">
-        <Link href={`/c/${call.address}?side=yes`} className="press rounded-2xl bg-paper py-3.5 text-center text-[16px] font-semibold text-ink">
-          Back {cents(y)}
-        </Link>
-        <Link href={`/c/${call.address}?side=no`} className="press rounded-2xl bg-fade py-3.5 text-center text-[16px] font-semibold text-ink">
-          Fade {cents(1 - y)}
-        </Link>
-      </div>
-    </div>
-  );
-}
+const money = (n: number) => `$${compact(n)}`;
 
 function Marquee() {
   const words = ["Call it", "Back it", "Fade it", "Settled by Pyth"];
@@ -232,6 +138,12 @@ const STEPS = [
   },
 ];
 
+const CALLER_STEPS = [
+  ["Call it.", "One sentence, one signature. The market opens at a fair price from Pyth."],
+  ["They trade it.", "Every Back and Fade pays a 1% fee. 80% of it lands in your vault."],
+  ["You withdraw.", "Anytime, from a vault only your wallet can sign for."],
+];
+
 const FAQ = [
   {
     q: "Do I need SOL for gas?",
@@ -255,55 +167,20 @@ const FAQ = [
   },
 ];
 
-function TopCaller({ rec, since }: { rec: CallerRecord; since: number | null }) {
-  const { connection } = useActiveWallet();
-  const [fees, setFees] = useState<number | null>(null);
-  useEffect(() => {
-    connection
-      .getAccountInfo(callerAuthorityUsdc(new PublicKey(rec.caller)))
-      .then((i) => setFees(toUsdc(tokenAmount(i?.data) ?? 0n)))
-      .catch(() => setFees(null));
-  }, [connection, rec.caller]);
-  const settled = rec.callsWon + rec.callsLost;
-  const initials = rec.caller.slice(0, 2).toUpperCase();
+/** Orange pill with a black circle arrow, the page's main call to action. */
+function MakeCall({ label = "Make a call", className = "", big = false }: { label?: string; className?: string; big?: boolean }) {
   return (
-    <div className="rounded-[32px] bg-ink p-6 text-paper sm:p-10">
-      <p className="kicker text-paper/50">Top caller right now</p>
-      <div className="mt-4 flex items-center gap-4">
-        <span className="relative grid h-16 w-16 shrink-0 place-items-center rounded-full bg-paper font-display text-xl font-extrabold text-ink">
-          {initials}
-          <Star className="absolute -top-0.5 -right-0.5 h-5 w-5 text-accent" />
-        </span>
-        <div className="min-w-0">
-          <p className="display truncate text-[30px]">{callerName(rec.caller)}</p>
-          <p className="font-mono text-[12px] text-paper/60" suppressHydrationWarning>
-            {rec.caller.slice(0, 4)}…{rec.caller.slice(-4)}
-            {since && <> · since {new Date(since * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric" })}</>}
-          </p>
-        </div>
-      </div>
-      <div className="mt-6 grid grid-cols-3 gap-3">
-        {[
-          ["Record", `${rec.callsWon}–${rec.callsLost}`],
-          ["Hit rate", settled > 0 && rec.winRate != null ? `${Math.round(rec.winRate * 100)}%` : "–"],
-          ["Calls", String(rec.callsTotal)],
-        ].map(([k, v]) => (
-          <div key={k} className="rounded-2xl bg-char p-4">
-            <p className="text-[13px] text-paper/60">{k}</p>
-            <p className="display mt-2 text-[30px] sm:text-[36px]">{v}</p>
-          </div>
-        ))}
-      </div>
-      <div className="mt-5 flex items-center justify-between gap-4 rounded-2xl border border-accent p-5">
-        <div>
-          <p className="text-[13px] text-paper/70">Fees waiting in the caller vault</p>
-          <p className="num mt-1 text-[24px] font-bold text-accent sm:text-[30px]">{fees === null ? "…" : `${fees.toFixed(2)} mUSDC`}</p>
-        </div>
-        <Link href={`/u/${rec.caller}`} className="press shrink-0 rounded-full bg-accent px-5 py-2.5 text-[15px] font-semibold text-ink hover:bg-accent-deep">
-          Profile
-        </Link>
-      </div>
-    </div>
+    <Link
+      href="/new"
+      className={`press group inline-flex items-center rounded-full font-semibold ${big ? "gap-8 bg-ink py-3 pr-3 pl-10 text-[clamp(24px,3vw,40px)] tracking-[-0.04em] text-paper" : "gap-4 bg-accent py-1.5 pr-1.5 pl-6 text-[16px] text-ink hover:bg-accent-deep"} ${className}`}
+    >
+      <span className={big ? "display" : ""}>{label}</span>
+      <span
+        className={`grid place-items-center rounded-full transition-transform duration-500 group-hover:rotate-45 ${big ? "h-[clamp(64px,7vw,96px)] w-[clamp(64px,7vw,96px)] bg-accent text-ink" : "h-10 w-10 bg-ink text-paper"}`}
+      >
+        <ArrowUpRight className={big ? "h-8 w-8" : "h-4 w-4"} />
+      </span>
+    </Link>
   );
 }
 
@@ -311,18 +188,32 @@ export default function Home() {
   const { data, error } = useSnapshot();
   const now = useNow();
   const totals = useTotals();
-  const sol = useLivePrice("SOL").live;
+  const landing = useLanding();
+  const history = useHistory();
   const btc = useLivePrice("BTC").live;
   const [filter, setFilter] = useState<Filter>("all");
   const [more, setMore] = useState(false);
-  const [slide, setSlide] = useState(0);
   const { following: followed } = useFollowing();
 
   const calls = useMemo(() => sortFeed(data?.calls ?? []), [data]);
   const live = useMemo(() => calls.filter((c) => c.phase === "live" && c.endTs > now), [calls, now]);
-  const featured = live.find((c) => c.yesPrice !== null) ?? null;
-  const settledToday = calls.filter((c) => c.phase === "resolved" && now - c.endTs < 86_400).length;
-  const nextExpiry = live.length ? Math.min(...live.map((c) => c.endTs)) : null;
+  const trading = live.filter((c) => c.yesPrice !== null);
+  const featured = trading[0] ?? null;
+  const next = live.length ? live.reduce((a, b) => (b.endTs < a.endTs ? b : a)) : null;
+  const lastSettled = useMemo(
+    () => calls.filter((c) => c.phase === "resolved" && c.resolvedPrice !== null).sort((a, b) => b.endTs - a.endTs)[0] ?? null,
+    [calls],
+  );
+
+  const season = seasonOf(now);
+  const seasonRows = useMemo(() => rankCallers(calls, seasonOf(now)), [calls, season.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rankOf = useMemo(() => new Map(seasonRows.map((r, i) => [r.caller, i + 1])), [seasonRows]);
+
+  const quote = useMemo(() => {
+    const t = landing?.thesis ?? {};
+    const c = [...live, ...calls].find((x) => t[x.address]);
+    return c ? { text: t[c.address], caller: c.caller, call: c.address } : null;
+  }, [landing, live, calls]);
 
   const board = useMemo(() => {
     const active = calls.filter((c) => c.phase !== "resolved" && c.phase !== "stale");
@@ -341,79 +232,35 @@ export default function Home() {
         return [...active, ...done.slice(0, 4)];
     }
   }, [calls, filter, now, followed]);
-  const shownRows = more ? board : board.slice(0, 8);
+  const shownRows = more ? board : board.slice(0, BOARD_ROWS);
+  const inPlay = landing ? live.reduce((s, c) => s + (landing.perCall[c.address]?.volume ?? 0), 0) : null;
 
   const top = useMemo(() => {
     const list = Object.values(data?.callers ?? {});
-    return list.sort((a, b) => b.callsWon - a.callsWon || (b.winRate ?? 0) - (a.winRate ?? 0) || b.callsTotal - a.callsTotal)[0] ?? null;
-  }, [data]);
-  const topSince = top ? Math.min(...calls.filter((c) => c.caller === top.caller).map((c) => c.createdTs)) : null;
+    const seasonTop = seasonRows[0]?.caller;
+    return (
+      (seasonTop && data?.callers[seasonTop]) ||
+      list.sort((a, b) => b.callsWon - a.callsWon || (b.winRate ?? 0) - (a.winRate ?? 0) || b.callsTotal - a.callsTotal)[0] ||
+      null
+    );
+  }, [data, seasonRows]);
+  const topVolume =
+    top && landing ? calls.filter((c) => c.caller === top.caller).reduce((s, c) => s + (landing.perCall[c.address]?.volume ?? 0), 0) : null;
 
   return (
     <>
-      {/* PAGE 01 hero (desktop, dark) */}
-      <section className="relative hidden overflow-hidden bg-ink text-paper md:block" aria-labelledby="hero-title">
-        <Star className="spin-slow absolute top-8 left-6 h-7 w-7 text-accent" />
-        <div className="wrap pt-24 pb-10 lg:pt-32">
-          <h1 id="hero-title" className="text-center">
-            <span className="block -rotate-2 font-sans text-[clamp(36px,3.9vw,58px)] font-medium tracking-[-0.03em]">The prediction market where</span>
-            <span className="mt-[clamp(24px,3vw,48px)] flex items-center justify-center gap-[clamp(12px,2vw,32px)]">
-              <span className="hero-wide text-[clamp(60px,8.6vw,150px)] whitespace-nowrap">
-                <Letters text="CALLS" />
-              </span>
-              <HeroSwitch call={featured} />
-              <span className="hero-wide text-[clamp(60px,8.6vw,150px)] whitespace-nowrap">
-                <Letters text="MEET" delay={360} />
-              </span>
-            </span>
-            <span className="relative mx-auto mt-2 block w-fit">
-              <span className="hero-serif block text-[clamp(110px,15vw,250px)]">conviction</span>
-              <Star className="spin-slow absolute right-[-9%] bottom-[2%] h-[clamp(48px,6vw,96px)] w-[clamp(48px,6vw,96px)] text-accent" />
-            </span>
-          </h1>
-          <div className="mt-16 flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t border-white/15 pt-7">
-            <Ticker label="SOL/USD" value={sol ? usd(sol.price) : "…"} />
-            <Ticker label="BTC/USD" value={btc ? usd(btc.price) : "…"} />
-            <Ticker label="Open calls" value={data ? String(live.length) : "…"} />
-            <Ticker label="Settled today" value={data ? String(settledToday) : "…"} />
-            <Ticker label="Next expiry" value={nextExpiry ? hms(nextExpiry, now) : "—"} />
-          </div>
-        </div>
-      </section>
-
-      {/* PAGE 01-M hero (phone, light) */}
-      <section className="wrap pt-8 pb-8 md:hidden">
-        <Kicker n="01">Prediction markets for callers</Kicker>
-        <h1 className="display mt-4 text-[54px]">Make the call. Let them back it or fade it.</h1>
-        <p className="mt-4 text-[17px] leading-snug text-ink-soft">
-          Your SOL &amp; BTC calls become live markets. Followers Back or Fade, Pyth settles, you keep 80% of a 1% fee on every
-          trade.
-        </p>
-        <Link href="/new" className="press mt-6 flex items-center justify-between rounded-2xl bg-ink px-6 py-5 text-[17px] font-semibold text-paper">
-          Make your first call
-          <ArrowRight className="h-5 w-5" />
-        </Link>
-        {live.length > 0 && (
-          <>
-            <div
-              className="no-scrollbar -mx-5 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5"
-              onScroll={(e) => {
-                const el = e.currentTarget;
-                setSlide(Math.round(el.scrollLeft / (el.scrollWidth / Math.min(live.length, 6))));
-              }}
-            >
-              {live.slice(0, 6).map((c) => (
-                <MobileCard key={c.address} call={c} now={now} />
-              ))}
-            </div>
-            <div className="mt-4 flex justify-center gap-1.5" aria-hidden>
-              {live.slice(0, 6).map((c, i) => (
-                <span key={c.address} className={`h-1.5 rounded-full transition-all ${i === slide ? "w-6 bg-ink" : "w-1.5 bg-ink/25"}`} />
-              ))}
-            </div>
-          </>
-        )}
-      </section>
+      <Hero
+        featured={featured}
+        second={trading.find((c) => c !== featured && c.caller !== featured?.caller) ?? trading[1] ?? null}
+        settled={lastSettled}
+        next={next}
+        quote={quote}
+        season={{ id: season.id, top: seasonRows[0] ?? null }}
+        btc={btc}
+        btcHistory={history.BTC}
+        traders={totals?.traders.total ?? null}
+        now={now}
+      />
 
       <Marquee />
       <TradeTape />
@@ -457,8 +304,17 @@ export default function Home() {
       {/* (03) Live calls */}
       <section id="live" className="wrap scroll-mt-24 py-20 md:py-28">
         <Kicker n="03">On the board right now</Kicker>
-        <div className="mt-4 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <h2 className="display text-[64px] md:text-[112px] lg:text-[128px]">Live calls</h2>
+        <h2 className="display mt-4 text-[64px] md:text-[112px] lg:text-[128px]">Live calls</h2>
+        <div className="mt-6 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="flex gap-8 md:gap-12">
+            <BoardStat label="Open calls" dot>
+              {data ? live.length : "…"}
+            </BoardStat>
+            <BoardStat label="In play">{inPlay === null ? "…" : `${whole(inPlay)} mUSDC`}</BoardStat>
+            <BoardStat label="Next settle">
+              <span className="text-accent">{next ? hms(next.endTs, now) : "—"}</span>
+            </BoardStat>
+          </div>
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0" role="group" aria-label="Filter calls">
             {FILTERS.map((f) => (
               <button
@@ -500,64 +356,93 @@ export default function Home() {
         )}
         <ul className="mt-10 border-t border-rule">
           {shownRows.map((c) => (
-            <CallRow key={c.address} call={c} now={now} />
+            <BoardRow
+              key={c.address}
+              call={c}
+              now={now}
+              activity={landing?.perCall[c.address]}
+              thesis={landing?.thesis[c.address]}
+              rank={rankOf.get(c.caller)}
+              history={c.asset ? history[c.asset] : undefined}
+            />
           ))}
         </ul>
-        {board.length > shownRows.length && (
-          <button type="button" onClick={() => setMore(true)} className="press mt-8 rounded-full border border-ink px-6 py-3 text-[15px] font-medium hover:bg-ink hover:text-paper">
-            Show all {board.length}
-          </button>
-        )}
+        <div className="mt-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase" suppressHydrationWarning>
+            Showing {shownRows.length} of {board.length} {filter === "settled" ? "settled" : "calls"}
+            {data && <> · updated {Math.max(0, now - data.now)}s ago</>}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            {board.length > shownRows.length && (
+              <button
+                type="button"
+                onClick={() => setMore(true)}
+                className="press inline-flex items-center gap-2 rounded-full border border-ink px-6 py-3 text-[15px] font-semibold hover:bg-ink hover:text-paper"
+              >
+                See all {board.length} <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
+            <MakeCall />
+          </div>
+        </div>
       </section>
 
       {/* (04) For callers */}
       <section className="bg-paper-deep">
-        <div className="wrap grid items-center gap-12 py-20 md:grid-cols-[1.2fr_1fr] md:py-28">
+        <div className="wrap grid items-start gap-12 py-20 md:grid-cols-[1.15fr_1fr] md:py-28 lg:gap-16">
           <div>
             <Kicker n="04">For callers</Kicker>
-            <h2 className="display mt-6 text-[50px] md:text-[80px]">Your reputation, on-chain. Your fee, every trade.</h2>
-            <p className="mt-8 max-w-2xl text-[18px] leading-relaxed text-ink-soft md:text-[20px]">
-              Every call writes to your CallerProfile on Solana: wins, losses, admin-settled. No screenshots, no deleted tweets.
-              Fees build up in a vault only your PDA can sign for; you get 80% and withdraw anytime.
+            <h2 className="display mt-6 text-[50px] md:text-[72px] lg:text-[80px]">Your reputation, on-chain. Your fee, every trade.</h2>
+            <p className="mt-8 max-w-2xl text-[18px] leading-relaxed text-ink-soft md:text-[19px]">
+              Every call writes to your CallerProfile: wins, losses, admin-settled. No screenshots, no deleted tweets. Fees accrue in a vault only your
+              PDA can sign for — 80% to you, withdraw anytime.
             </p>
-            <Link href="/new" className="press mt-8 inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3.5 text-[16px] font-semibold text-paper">
-              Make a call <ArrowRight className="h-5 w-5" />
-            </Link>
+            <ol className="mt-10 border-t-2 border-ink">
+              {CALLER_STEPS.map(([t, b], i) => (
+                <li key={t} className="grid grid-cols-[40px_1fr] gap-x-4 gap-y-2 border-b border-rule py-5 sm:grid-cols-[40px_220px_1fr]">
+                  <span className="num pt-1 text-[13px] font-bold text-accent">0{i + 1}</span>
+                  <span className="display text-[24px] tracking-[-0.05em]">{t}</span>
+                  <span className="col-start-2 text-[15px] leading-relaxed text-ink-soft sm:col-start-3">{b}</span>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-8 flex flex-wrap items-center gap-6">
+              <MakeCall label="Make your first call" />
+              <Link href="/callers" className="inline-flex items-center gap-2 text-[16px] font-semibold hover:text-accent-deep">
+                See top callers <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
-          {top ? <TopCaller rec={top} since={Number.isFinite(topSince) ? topSince : null} /> : <div className="h-80 rounded-[32px] bg-ink/90" />}
+          {top ? (
+            <CallerCard
+              rec={top}
+              calls={calls}
+              rank={rankOf.get(top.caller)}
+              volume={topVolume}
+              fees={landing?.feesByCaller[top.caller]}
+              recent={landing?.recentByCaller[top.caller]}
+              now={now}
+            />
+          ) : (
+            <div className="h-96 rounded-[32px] bg-ink/90" />
+          )}
         </div>
       </section>
 
-      {/* (05) Settlement + traction */}
+      {/* (05) Settlement */}
+      <Settlement example={lastSettled} />
+
+      {/* Traction */}
       <section className="bg-ink text-paper">
-        <div className="wrap pt-24 pb-20 text-center md:pt-32">
-          <Kicker n="05" className="text-paper/60">
-            Settlement
-          </Kicker>
-          <h2 className="display tighten mx-auto mt-8 max-w-5xl text-[64px] md:text-[150px] lg:text-[180px]">No opinions at expiry.</h2>
-          <p className="mx-auto mt-10 max-w-3xl text-[17px] leading-relaxed text-paper/70 md:text-[20px]">
-            Calls resolve from the Pyth SOL/USD and BTC/USD feed accounts, read inside a fixed window after expiry (SOL 75 s, BTC
-            150 s). Ties go to NO. If no price lands in time, anyone settles it later from the first Pyth price after expiry,
-            proven on-chain. There is no admin override.
-          </p>
-          <div className="mt-10 flex flex-wrap justify-center gap-3">
-            {["SOL/USD · updates ~40s", "BTC/USD · updates ~60-100s", "VerificationLevel::Full"].map((t) => (
-              <span key={t} className="flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 font-mono text-[13px]">
-                <span className="h-2 w-2 rounded-full bg-paper" aria-hidden />
-                {t}
-              </span>
-            ))}
-          </div>
-        </div>
         <div className="border-t border-white/15">
           <div className="wrap grid grid-cols-2 md:grid-cols-4">
             {[
               { v: totals?.traders.total, f: whole, l: "unique wallets" },
               { v: totals?.trades, f: whole, l: "trades" },
-              { v: totals?.volumeUsdc, f: compact, l: "mUSDC volume" },
-              { v: totals?.creatorFeesUsdc, f: compact, l: "mUSDC fees to callers" },
+              { v: totals?.volumeUsdc, f: money, l: "mUSDC volume" },
+              { v: totals?.creatorFeesUsdc, f: money, l: "fees to callers" },
             ].map((s, i) => (
-              <div key={s.l} className={`border-white/15 px-2 py-10 md:px-8 ${i % 2 === 0 ? "border-r" : ""} ${i < 2 ? "border-b md:border-b-0" : ""} md:border-r`}>
+              <div key={s.l} className={`border-white/15 px-2 py-10 md:px-6 ${i % 2 === 0 ? "border-r" : ""} ${i < 2 ? "border-b md:border-b-0" : ""} md:border-r`}>
                 <p className="display text-[48px] md:text-[72px]">{s.v === undefined ? "…" : <CountUp value={s.v} format={s.f} />}</p>
                 <p className="mt-2 font-mono text-[13px] text-paper/60">{s.l}</p>
               </div>
@@ -589,7 +474,26 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Footer CTA */}
+      {/* Closing call to action */}
+      <section className="bg-accent text-ink">
+        <div className="wrap py-16 md:py-24">
+          <div className="flex flex-wrap items-end gap-x-8 gap-y-6">
+            <h2 className="display text-[clamp(56px,9vw,136px)] leading-[0.9] tracking-[-0.065em]">
+              Got a call?
+              <br />
+              Say it out loud.
+            </h2>
+            <MakeCall big className="md:mb-1" />
+          </div>
+          <ol className="mt-10 flex flex-wrap gap-x-8 gap-y-3 text-[16px] font-semibold">
+            {["Free on devnet", "One sentence, one signature", "Earn on every trade"].map((t, i) => (
+              <li key={t} className="flex items-baseline gap-2">
+                <span className="num text-[11px] font-bold">0{i + 1}</span> {t}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
     </>
   );
 }

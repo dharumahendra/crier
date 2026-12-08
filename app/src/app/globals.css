@@ -25,6 +25,7 @@
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
   --font-wide: var(--font-archivo), var(--font-inter-tight), sans-serif;
   --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-hand: var(--font-caveat), "Segoe Print", cursive;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out-crier: cubic-bezier(0.65, 0, 0.35, 1);
@@ -232,8 +233,17 @@ body {
   transition: transform 600ms var(--ease-in-out-crier);
 }
 
-/* Call rows: ink fills from the centre on hover. */
+/*
+ * Call rows: ink fills from the centre on hover.
+ * Open and close run on different curves: opening waits a beat (so sweeping
+ * the cursor down the board does not flash every row), then grows slowly from
+ * a pill in the middle; closing shrinks back while it fades. Text colour
+ * follows the ink instead of flipping before it arrives.
+ */
 .row-fill {
+  --row-open: 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  --row-close: 520ms cubic-bezier(0.65, 0, 0.35, 1);
+  --row-intent: 80ms;
   position: relative;
   isolation: isolate;
 }
@@ -244,18 +254,138 @@ body {
   z-index: -1;
   border-radius: 16px;
   background: var(--color-ink);
-  clip-path: inset(0 50% 0 50% round 16px);
-  transition: clip-path 450ms var(--ease-out-expo);
+  clip-path: inset(22% 50% 22% 50% round 16px);
+  opacity: 0;
+  transition:
+    clip-path var(--row-close),
+    opacity 420ms ease 120ms;
 }
 .row-fill:hover::before,
-.row-fill:focus-visible::before {
+.row-fill:focus-visible::before,
+.row-fill:has(:focus-visible)::before {
   clip-path: inset(0 0 0 0 round 16px);
+  opacity: 1;
+  transition:
+    clip-path var(--row-open) var(--row-intent),
+    opacity 260ms ease-out var(--row-intent);
 }
+
+/* Text: back to ink as the fill fades; to paper once the fill reaches it. */
+.row-fill,
+.row-fill * {
+  transition-property: color, opacity;
+  transition-duration: 380ms;
+  transition-timing-function: ease;
+  transition-delay: 0ms;
+}
+.row-fill:hover,
+.row-fill:hover *,
+.row-fill:focus-visible,
+.row-fill:focus-visible *,
+.row-fill:has(:focus-visible),
+.row-fill:has(:focus-visible) * {
+  transition-duration: 460ms;
+  transition-delay: calc(var(--row-intent) + 140ms);
+}
+
 .row-fill .row-arrow {
-  transition: transform 450ms var(--ease-out-expo), color 200ms;
+  transition:
+    transform var(--row-close),
+    color 380ms ease;
 }
-.row-fill:hover .row-arrow {
+.row-fill:hover .row-arrow,
+.row-fill:focus-visible .row-arrow {
   transform: rotate(45deg);
+  transition:
+    transform var(--row-open) var(--row-intent),
+    color 460ms ease calc(var(--row-intent) + 140ms);
+}
+
+/*
+ * Board rows (landing): the same ink fill, and on hover the arrow gives way to
+ * Back / Fade buttons that slide in one after the other. Phones have no hover,
+ * so the buttons are always there below md.
+ */
+.board-act {
+  transition:
+    opacity 360ms ease,
+    transform var(--row-close),
+    background-color 200ms,
+    color 200ms;
+}
+@media (min-width: 768px) {
+  .board-row .board-act {
+    opacity: 0;
+    transform: translateX(14px) scale(0.96);
+    pointer-events: none;
+  }
+  .board-row .board-arrow {
+    transition:
+      opacity 300ms ease 120ms,
+      transform var(--row-close);
+  }
+  .board-row:hover .board-act,
+  .board-row:has(:focus-visible) .board-act {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition:
+      opacity 420ms ease calc(var(--row-intent) + 160ms),
+      transform var(--row-open) calc(var(--row-intent) + 120ms),
+      background-color 200ms,
+      color 200ms;
+  }
+  .board-row:hover .board-act + .board-act,
+  .board-row:has(:focus-visible) .board-act + .board-act {
+    transition-delay: calc(var(--row-intent) + 240ms), calc(var(--row-intent) + 200ms), 0ms, 0ms;
+  }
+  .board-row:hover .board-arrow,
+  .board-row:has(:focus-visible) .board-arrow {
+    opacity: 0;
+    transform: rotate(45deg) scale(0.85);
+    transition:
+      opacity 200ms ease var(--row-intent),
+      transform var(--row-open) var(--row-intent);
+  }
+}
+
+/* Odds and time bars grow to their value once, and glide when it moves. */
+.bar {
+  transition: width 900ms var(--ease-out-expo);
+}
+
+/* Hero cards: rise in one by one, each at its own tilt; lift a little on hover. */
+@keyframes crier-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(48px) rotate(calc(var(--tilt, 0deg) * 3));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(var(--lift, 0px)) rotate(var(--tilt, 0deg));
+  }
+}
+.hero-card {
+  transform: translateY(var(--lift, 0px)) rotate(var(--tilt, 0deg));
+  /* backwards, not both: once in, the hover transform must win over the last keyframe. */
+  animation: crier-card-in 900ms var(--ease-out-expo) backwards;
+  transition: transform 500ms var(--ease-out-expo);
+}
+.hero-card:hover {
+  transform: translateY(calc(var(--lift, 0px) - 10px)) rotate(0deg);
+}
+
+.hand {
+  font-family: var(--font-hand);
+  font-weight: 500;
+  line-height: 1;
+}
+
+/* Hand-drawn arrows draw themselves after the headline lands. */
+.scribble {
+  stroke-dasharray: 400;
+  stroke-dashoffset: 400;
+  animation: crier-draw 1200ms 900ms var(--ease-out-expo) forwards;
 }
 
 /* Landing hero type: extended caps, and a soft heavy italic serif. */

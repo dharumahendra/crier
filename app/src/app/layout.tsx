@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Fraunces, Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { Archivo, Caveat, Fraunces, Inter, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { WalletRoot } from "@/wallet/WalletContext";
 import { SiteChrome, SiteFooter } from "@/components/SiteChrome";
 import { Toaster } from "@/components/Toast";
@@ -12,6 +12,8 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "700"],
 // Hero-only faces: not preloaded so they never compete with the first paint elsewhere.
 const wide = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", preload: false });
 const serif = Fraunces({ subsets: ["latin"], style: ["italic"], axes: ["SOFT", "WONK"], variable: "--font-fraunces", preload: false });
+// Hand-written notes in the landing hero.
+const hand = Caveat({ subsets: ["latin"], weight: ["500"], variable: "--font-caveat", preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -24,7 +26,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable} ${wide.variable} ${serif.variable}`}>
+    <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable} ${wide.variable} ${serif.variable} ${hand.variable}`}>
       <body>
         <WalletRoot>
           <SiteChrome />

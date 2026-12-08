@@ -36,7 +36,8 @@ function FundsLink() {
 export function SiteChrome() {
   const path = usePathname();
   const landing = path === "/";
-  const dark = path.startsWith("/stats");
+  // The landing hero and the stats page are dark at every width.
+  const dark = path.startsWith("/stats") || path === "/";
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false);
 
@@ -50,13 +51,8 @@ export function SiteChrome() {
   }, []);
   useEffect(() => setMenu(false), [path]);
 
-  // Landing is dark from md up (the mobile landing is light); stats is dark everywhere.
-  const tone = dark
-    ? "bg-ink text-paper border-white/15"
-    : landing
-      ? "bg-paper text-ink border-rule md:bg-ink md:text-paper md:border-white/15"
-      : "bg-paper text-ink border-rule";
-  const blur = scrolled ? (dark ? "bg-ink/85 backdrop-blur-md" : landing ? "bg-paper/85 md:bg-ink/85 backdrop-blur-md" : "bg-paper/85 backdrop-blur-md") : "";
+  const tone = dark ? "bg-ink text-paper border-white/15" : "bg-paper text-ink border-rule";
+  const blur = scrolled ? (dark ? "bg-ink/85 backdrop-blur-md" : "bg-paper/85 backdrop-blur-md") : "";
 
   return (
     <div className="pointer-events-none sticky top-0 z-50">
@@ -181,7 +177,7 @@ function FooterPrices() {
     return () => io.disconnect();
   }, []);
   return (
-    <div ref={ref} className="w-full self-start rounded-2xl bg-char p-5 font-mono text-[12px] lg:max-w-[260px]">
+    <div ref={ref} className="w-full self-start rounded-2xl bg-char p-5 font-mono text-[12px] sm:max-w-[260px] lg:w-[240px]">
       <p className="flex items-center gap-2 font-bold tracking-[0.12em] uppercase">
         <span aria-hidden className="h-2 w-2 rounded-full bg-accent" /> Solana devnet
       </p>
@@ -229,26 +225,7 @@ export function SiteFooter() {
   return (
     <footer className="bg-ink text-paper">
       <div className="wrap pt-20 pb-8 md:pt-24">
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,0.7fr))_auto] lg:gap-8">
-          <div>
-            <p className="flex items-center gap-2 font-mono text-[12px] font-bold tracking-[0.12em] text-accent uppercase">
-              <Star className="h-3.5 w-3.5" /> Say it out loud
-            </p>
-            <p className="display mt-5 text-[40px] leading-[0.98] sm:text-[48px]">
-              Got a call?
-              <br />
-              Put it on-chain.
-            </p>
-            <Link
-              href="/new"
-              className="press group mt-8 inline-flex items-center gap-4 rounded-full bg-accent py-1.5 pr-1.5 pl-6 text-[17px] font-semibold text-ink hover:bg-accent-deep"
-            >
-              Make a call
-              <span className="grid h-11 w-11 place-items-center rounded-full bg-ink text-paper transition-transform group-hover:translate-x-0.5">
-                <ArrowRight className="h-5 w-5" />
-              </span>
-            </Link>
-          </div>
+        <div className="grid gap-12 lg:grid-cols-[repeat(3,minmax(0,220px))_auto] lg:gap-8">
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:contents">
             {FOOTER_COLS.map((col) => (
               <nav key={col.title} aria-label={col.title}>
@@ -274,9 +251,9 @@ export function SiteFooter() {
           <FooterPrices />
         </div>
 
-        <div aria-hidden className="relative mx-auto mt-16 flex w-fit items-center md:mt-20">
-          <span className="display text-[clamp(96px,22vw,340px)] leading-[0.8] tracking-[-0.07em]">crier</span>
-          <Star className="spin-slow ml-[1vw] h-[clamp(40px,8.5vw,130px)] w-[clamp(40px,8.5vw,130px)] self-center text-accent" />
+        <div aria-hidden className="relative mx-auto mt-16 flex w-fit items-center md:mt-24">
+          <span className="display text-[clamp(110px,25vw,380px)] leading-[0.8] tracking-[-0.075em]">crier</span>
+          <Star spikes={12} className="spin-slow ml-[0.5vw] h-[clamp(40px,8vw,120px)] w-[clamp(40px,8vw,120px)] self-center text-accent" />
         </div>
 
         <p className="mt-12 max-w-3xl text-[12px] leading-relaxed text-paper/45" data-testid="disclaimer">

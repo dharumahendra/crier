@@ -23,7 +23,7 @@ export function CallRow({ call, now }: { call: CallView; caller?: CallerRecord; 
       <Link
         href={`/c/${call.address}`}
         data-testid="call-row"
-        className="row-fill group my-1 grid grid-cols-[1fr_auto] items-center gap-x-4 py-4 transition-colors hover:text-paper md:my-1.5 md:grid-cols-[72px_minmax(0,1fr)_170px_150px_110px_32px] md:px-5 md:py-5"
+        className="row-fill group my-1 grid grid-cols-[1fr_auto] items-center gap-x-4 py-4 hover:text-paper md:my-1.5 md:grid-cols-[72px_minmax(0,1fr)_170px_150px_110px_32px] md:px-5 md:py-5"
       >
         <span className="hidden font-mono text-[14px] font-bold text-muted group-hover:text-accent md:block">{call.asset}</span>
         <span className="min-w-0">

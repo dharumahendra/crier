@@ -20,6 +20,8 @@ export interface CallView {
   phase: CallPhase;
   outcome: "pending" | "yes" | "no";
   resolvedPrice: number | null;
+  /** Pyth publish time of the price that settled it (null unless settled by price). */
+  resolvedPublishTime: number | null;
   adminResolved: boolean;
   /** Current YES probability while the market trades; null once closed. */
   yesPrice: number | null;
@@ -63,6 +65,7 @@ export function toCallView(
     phase,
     outcome: call.outcome,
     resolvedPrice: call.resolvedPrice,
+    resolvedPublishTime: call.resolvedPublishTime,
     adminResolved: call.adminResolved,
     yesPrice: trading ? yesPrice(market, now) : null,
     thesisHash: call.thesisHash,
