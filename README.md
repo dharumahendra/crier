@@ -28,8 +28,36 @@ winners ──▶ pm_amm::claim_winnings        caller ──▶ crier::withdraw
 
 - **Program `crier`** (Anchor, `programs/crier`): one PDA per caller is the pm-AMM `market.authority`, so only the program can resolve, and creator fees land in an account the program controls. Resolution reads the Pyth sponsor price account and accepts only a price published inside `[end_ts, end_ts + max_publish_delay]`. Nobody can submit an outcome. Missed windows go stale and are settled by the admin, publicly labelled and not counted on the record.
 - **App** (`app/`, Next.js): burner wallet (no extension, funded on the first tap) or Solflare / Phantom / Backpack; Back / Fade / sell / claim; call creation through a relayer that signs only an allowlisted transaction shape; share cards; caller profiles; leaderboard; traction page from chain data.
-- **Keeper** (`keeper/`): resolves each call as soon as the Pyth account publishes inside its window, marks stale calls, and posts a "house" call every few hours so there is always something live.
+- **Keeper** (`keeper/`): resolves each call as soon as the Pyth account publishes inside its window, marks stale calls, posts a "house" call every few hours so there is always something live, and cranks the vaults (`copy_execute`, `copy_settle`, `settle_stake`). Every crank is permissionless; the keeper only pays the fee.
+- **Notifier** (`notifier/`): Telegram alerts for followed callers' new calls, calls ending, and wins to claim. It holds no Solana key.
 - **Core** (`packages/core`): transaction builders, accrual-aware quotes (mirrors pm-AMM's `compute_accrual`), decoders, relayer allowlist, trade parser. Shared by app, keeper and scripts.
+
+## The social layer
+
+Resolving a market from Pyth is the easy part; the point of Crier is the person behind the call. On top of the market:
+
+| Feature | What it does | Where |
+|---|---|---|
+| **Caller record and score** | Hits, misses, edge against the crowd's odds and a contrarian score, written from on-chain results only. A shareable record card image. | `/u/<caller>`, `/callers` |
+| **Skin in the game** | The caller can lock mUSDC on their own call within 10 minutes of creating it (`crier::stake_on_call`). It comes back if the call hits; if it misses, it goes to the treasury. The keeper settles it permissionlessly. | call page |
+| **Copy-back vaults** | A follower funds a vault per caller with rules `{amount per call, max open, back or fade}`. When that caller posts a call, the keeper runs `crier::copy_execute`, which swaps on pm-AMM with the vault's PDA as the trader. Winnings return to the vault on settle; the follower can pause or withdraw at any time. | caller profile, `/me` |
+| **Follow** | Follow callers and filter the live board to them. | everywhere |
+| **Thesis and takes** | The caller's reasoning on the call, and short signed replies from traders. | call page |
+| **Ladder calls** | One form posts 2–4 calls on the same asset and expiry at different targets, shown as a price ladder. | `/new` |
+| **Portfolio and Claim all** | Every position, P&L from cost basis, and one tap to claim every win. | `/me` |
+| **Trade tape and season** | Live trades across all calls; a weekly league for callers. | `/`, `/season` |
+
+## How the vaults work on-chain
+
+```
+caller ──stake_on_call──▶ stake PDA ["stake", call] ──after resolve──▶ settle_stake: hit → caller, miss → treasury
+follower ──copy_open / copy_deposit──▶ vault PDA ["copy", follower, caller]
+keeper ──copy_execute(call)──▶ trader PDA signs pm_amm::swap (min output enforced, 5% slippage cap)
+keeper ──copy_settle──▶ pm_amm::claim_winnings into the vault; rent goes back to whoever paid it
+follower ──copy_withdraw / copy_close──▶ mUSDC back to the follower
+```
+
+Funds held by the program only move along these paths, and every path has a LiteSVM test (`programs/crier/tests/stake.rs`, `copy.rs`). Copies run only inside the first 10 minutes of a call, so a vault cannot be used to trade on a call whose outcome is already clear.
 
 ## Why Solana
 
@@ -59,6 +87,7 @@ Method: `app/e2e/perf.spec.ts`. UAT findings and fixes: [`docs/uat.md`](docs/uat
 
 ## Next (not in this submission)
 
+- **Stake bonus:** today a hit returns the stake and a miss forfeits it; paying a hit caller a bonus from the forfeited pool needs an economic design first.
 - **Thesis on-chain:** store a hash of the caller's reasoning with the call, so the text cannot be edited after the fact. Needs a new account version; left out to avoid migrating live calls before the deadline.
 - **Blinks:** Back/Fade straight from a post on X. The action endpoints are simple, but the public Blinks registry (dial.to) was unreachable during the hackathon, so it could not be demoed.
 - **More assets** as devnet Pyth feeds update often enough; mainnet only with legal advice and geofencing.
@@ -68,7 +97,7 @@ Method: `app/e2e/perf.spec.ts`. UAT findings and fixes: [`docs/uat.md`](docs/uat
 - **pm-AMM** (PREDICTSpark): every call is a pm-AMM market; Crier is its `authority` through a PDA and routes the creator fee to the caller.
 - **Pyth**: settlement from the on-chain sponsor price accounts (no Hermes, no off-chain oracle).
 - **Solflare**: Wallet Standard connect and an "Open in Solflare" deeplink on every call for mobile.
-- **Phoenix**: the live Phoenix perp mark price next to the Pyth price on every call, plus a "Trade SOL perps on Phoenix" link with open interest and max leverage, behind a clear mainnet warning.
+- **Phoenix**: the live Phoenix perp mark price next to the Pyth price on every call, plus a "Trade SOL perps on Phoenix" link with open interest and max leverage, behind a clear mainnet warning. A hedge hint sizes the Phoenix perp that offsets the visitor's position (option delta from the Pyth price and time left); there is no atomic hedge, since Crier is on devnet and Phoenix on mainnet.
 - **RPC**: any devnet RPC; a keyed provider such as Helius is recommended for the server (`RPC_URL`).
 
 ## Run it locally
@@ -77,7 +106,7 @@ Requirements: Node 24, pnpm 9. Program builds need WSL Ubuntu 24.04 (see `docs/s
 
 ```bash
 pnpm install
-pnpm --filter @crier/core test          # 80+ unit tests (quotes vs devnet simulation, relayer allowlist, parsers)
+pnpm --filter @crier/core test          # 120+ unit tests (quotes vs devnet simulation, relayer allowlist, parsers, vault planner)
 cp app/.env.example app/.env.local      # fill RELAYER_SECRET_KEY / DRIP_SECRET_KEY (devnet keys)
 pnpm --filter @crier/app dev            # http://localhost:3000
 pnpm --filter @crier/app e2e            # Playwright on devnet: create a call, back it, sell
