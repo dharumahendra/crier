@@ -9,6 +9,7 @@ import { useLivePrice, useNow } from "./hooks";
 import { usd } from "./format";
 import { NetworkSwitch } from "./NetworkSwitch";
 import { usePortfolio } from "./usePortfolio";
+import { useTelegram } from "./useTelegram";
 
 const LINKS = [
   { href: "/#live", label: "Live calls" },
@@ -203,15 +204,14 @@ function MobileMenu({ claimable, onClose }: { claimable: number; onClose: () => 
   );
 }
 
-const FOOTER_COLS: { title: string; links: { label: string; href: string; external?: boolean }[] }[] = [
+type FooterLink = { label: string; href: string; external?: boolean };
+const FOOTER_COLS: { title: string; links: FooterLink[] }[] = [
   {
     title: "Product",
     links: [
       { label: "Live calls", href: "/#live" },
       { label: "Make a call", href: "/new" },
       { label: "Callers", href: "/callers" },
-      { label: "Season", href: "/season" },
-      { label: "Portfolio", href: "/me" },
       { label: "Stats", href: "/stats" },
     ],
   },
@@ -224,15 +224,16 @@ const FOOTER_COLS: { title: string; links: { label: string; href: string; extern
       { label: "FAQ", href: "/#faq" },
     ],
   },
-  {
-    title: "Built with",
-    links: [
-      { label: "GitHub", href: "https://github.com/dharumahendra/crier", external: true },
-      { label: "pm-AMM", href: "https://github.com/sparkfun-labs/pm-amm", external: true },
-      { label: "Pyth", href: "https://pyth.network", external: true },
-    ],
-  },
 ];
+
+/** Community column: Telegram only when the bot is configured. */
+function useCommunityLinks(): FooterLink[] {
+  const bot = useTelegram().state?.bot;
+  return [
+    ...(bot ? [{ label: "Telegram", href: `https://t.me/${bot}`, external: true }] : []),
+    { label: "GitHub", href: "https://github.com/dharumahendra/crier", external: true },
+  ];
+}
 
 /** Live Pyth readout; only subscribes once the footer scrolls into view. */
 function FooterPrices() {
@@ -291,12 +292,33 @@ function Row({ k, v }: { k: string; v: string }) {
 }
 
 export function SiteFooter() {
+  const community = useCommunityLinks();
+  const cols = [...FOOTER_COLS, { title: "Community", links: community }];
   return (
     <footer className="bg-ink text-paper">
       <div className="wrap pt-20 pb-8 md:pt-24">
-        <div className="grid gap-12 lg:grid-cols-[repeat(3,minmax(0,220px))_auto] lg:gap-8">
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))_auto] lg:gap-8">
+          <div>
+            <p className="flex items-center gap-2 font-mono text-[12px] font-bold tracking-[0.14em] text-accent uppercase">
+              <span className="h-2 w-2 rounded-full bg-accent" aria-hidden /> Say it out loud
+            </p>
+            <p className="display mt-5 text-[44px]">
+              Got a call?
+              <br />
+              Put it on-chain.
+            </p>
+            <Link
+              href="/new"
+              className="press group mt-6 inline-flex items-center gap-4 rounded-full bg-accent py-1.5 pr-1.5 pl-5 text-[16px] font-semibold text-ink hover:bg-accent-deep"
+            >
+              Make a call
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-ink text-paper transition-transform duration-500 group-hover:rotate-45">
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
+            </Link>
+          </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:contents">
-            {FOOTER_COLS.map((col) => (
+            {cols.map((col) => (
               <nav key={col.title} aria-label={col.title}>
                 <p className="font-mono text-[12px] tracking-[0.12em] text-paper/50 uppercase">{col.title}</p>
                 <ul className="mt-4 space-y-3 text-[17px]">
@@ -331,7 +353,16 @@ export function SiteFooter() {
           and Indonesia.
         </p>
         <div className="mt-6 flex flex-col gap-4 border-t border-white/15 pt-6 font-mono text-[12px] tracking-[0.12em] uppercase sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-paper/60">© 2026 Crier · built on pm-AMM + Pyth</p>
+          <p className="text-paper/60">
+            © 2026 Crier · built on{" "}
+            <a href="https://github.com/sparkfun-labs/pm-amm" target="_blank" rel="noreferrer" className="hover:text-paper">
+              pm-AMM
+            </a>{" "}
+            +{" "}
+            <a href="https://pyth.network" target="_blank" rel="noreferrer" className="hover:text-paper">
+              Pyth
+            </a>
+          </p>
           <p className="text-paper/60">
             Devnet only · <span className="normal-case">mUSDC</span> has no value · Not financial advice
           </p>

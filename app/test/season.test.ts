@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CallView } from "@crier/core";
-import { rankCallers, rankTraders, seasonOf } from "../src/lib/season";
+import { callerDetail, rankCallers, rankChange, rankTraders, seasonNumber, seasonOf } from "../src/lib/season";
 
 // 2026-12-07 is a Monday.
 const MON = Date.UTC(2026, 11, 7) / 1000;
@@ -40,6 +40,45 @@ describe("rankCallers", () => {
     expect(r.map((x) => x.caller)).toEqual(["A", "B"]);
     expect(Math.round(r[0].edgePts)).toBe(70);
     expect(r[1]).toMatchObject({ settled: 3, won: 2 });
+  });
+});
+
+describe("seasonNumber", () => {
+  it("counts weeks from the first season (week of 2026-11-30 = 1)", () => {
+    expect(seasonNumber(seasonOf(MON - 1))).toBe(1);
+    expect(seasonNumber(seasonOf(MON + 10))).toBe(2);
+    expect(seasonNumber(seasonOf(MON + 7 * 86_400))).toBe(3);
+  });
+});
+
+describe("callerDetail", () => {
+  it("gives the last 8 results newest first and the best (least expected) win of the season", () => {
+    const calls = [
+      call({ caller: "A", initialPriceBps: 3000, endTs: MON + 10, headline: "SOL above $240" }),
+      call({ caller: "A", initialPriceBps: 6000, endTs: MON + 20 }),
+      call({ caller: "A", outcome: "no", endTs: MON + 30 }),
+      call({ caller: "A", phase: "stale", outcome: "pending", endTs: MON + 40 }),
+      call({ caller: "A", phase: "live", outcome: "pending", endTs: MON + 99_999 }),
+      call({ caller: "B" }),
+    ];
+    const d = callerDetail("A", calls, seasonOf(MON + 10));
+    expect(d.last.map((r) => r.result)).toEqual(["stale", "lost", "won", "won"]);
+    expect(d.best).toMatchObject({ headline: "SOL above $240", multiple: 3.3 });
+    expect(d.settledThisSeason).toBe(3);
+  });
+});
+
+describe("rankChange", () => {
+  it("compares today's caller rank with the rank a day ago (unranked → null)", () => {
+    const day = 86_400;
+    const calls = [
+      ...[0, 1, 2].map(() => call({ caller: "A", initialPriceBps: 5000, endTs: MON + 10 })),
+      ...[0, 1, 2].map(() => call({ caller: "B", initialPriceBps: 6000, endTs: MON + 10 })),
+      ...[0, 1, 2].map(() => call({ caller: "C", initialPriceBps: 1000, endTs: MON + 2 * day })),
+    ];
+    const now = MON + 2 * day + 100;
+    expect(rankChange("A", calls, now)).toBe(-1); // 1st → 2nd
+    expect(rankChange("C", calls, now)).toBeNull(); // not ranked a day ago
   });
 });
 

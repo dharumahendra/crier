@@ -19,7 +19,13 @@ export function seasonOf(ts: number): Season {
   return { id: new Date(start * 1000).toISOString().slice(0, 10), start, end: start + 7 * DAY };
 }
 
-const inSeason = (c: CallView, s: Season) => c.phase === "resolved" && !c.adminResolved && c.endTs >= s.start && c.endTs < s.end;
+/** Season 01 is the week of 2026-11-30, the first week Crier had calls on devnet. */
+const FIRST_SEASON_START = Date.UTC(2026, 10, 30) / 1000;
+export const seasonNumber = (s: Season) => Math.floor((s.start - FIRST_SEASON_START) / (7 * DAY)) + 1;
+export const seasonLabel = (s: Season) => `Season ${String(seasonNumber(s)).padStart(2, "0")}`;
+export const PRIZE_POOL = PODIUM_PRIZES.reduce((a, b) => a + b, 0);
+
+const inSeason =(c: CallView, s: Season) => c.phase === "resolved" && !c.adminResolved && c.endTs >= s.start && c.endTs < s.end;
 
 export interface CallerRow {
   caller: string;
@@ -38,6 +44,43 @@ export function rankCallers(calls: CallView[], s: Season): CallerRow[] {
     .filter(({ sc }) => sc.settled >= MIN_SETTLED_FOR_SCORE && sc.edgePts !== null)
     .map(({ caller, sc }) => ({ caller, settled: sc.settled, won: sc.won, edgePts: sc.edgePts!, contrarian: sc.contrarian }))
     .sort((a, b) => b.edgePts - a.edgePts || b.settled - a.settled || b.won - a.won);
+}
+
+export interface CallerDetail {
+  /** Newest first, at most 8: settled (won/lost) and stale calls. */
+  last: { call: string; headline: string; result: "won" | "lost" | "stale" }[];
+  /** The season's least expected win: payout multiple 1 / opening price. */
+  best: { call: string; headline: string; multiple: number } | null;
+  settledThisSeason: number;
+}
+
+export function callerDetail(caller: string, calls: CallView[], s: Season): CallerDetail {
+  const mine = calls.filter((c) => c.caller === caller && !c.adminResolved);
+  const last = mine
+    .filter((c) => c.phase === "stale" || (c.phase === "resolved" && c.outcome !== "pending"))
+    .sort((a, b) => b.endTs - a.endTs)
+    .slice(0, 8)
+    .map((c) => ({ call: c.address, headline: c.headline, result: (c.phase === "stale" ? "stale" : c.outcome === "yes" ? "won" : "lost") as "won" | "lost" | "stale" }));
+  const season = mine.filter((c) => inSeason(c, s));
+  const bestWin = season.filter((c) => c.outcome === "yes").sort((a, b) => a.initialPriceBps - b.initialPriceBps)[0];
+  return {
+    last,
+    best: bestWin
+      ? { call: bestWin.address, headline: bestWin.headline, multiple: Math.round((10_000 / Math.max(1, bestWin.initialPriceBps)) * 10) / 10 }
+      : null,
+    settledThisSeason: season.length,
+  };
+}
+
+/** Places gained (+) or lost (−) since a day ago; null when the caller was not ranked then or now. */
+export function rankChange(caller: string, calls: CallView[], now: number): number | null {
+  const s = seasonOf(now);
+  const nowRank = rankCallers(calls, s).findIndex((r) => r.caller === caller);
+  const before = rankCallers(
+    calls.filter((c) => c.endTs < now - DAY),
+    s,
+  ).findIndex((r) => r.caller === caller);
+  return nowRank < 0 || before < 0 ? null : before - nowRank;
 }
 
 export interface TraderRow {

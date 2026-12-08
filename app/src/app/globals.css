@@ -576,6 +576,71 @@ a:hover .mark-spin {
   animation: crier-ring 1.6s 850ms ease-out infinite;
 }
 
+/* ChipAmount select: scale .96→1, 120ms. */
+@keyframes crier-chip {
+  from { transform: scale(0.96); }
+  to { transform: scale(1); }
+}
+.chip-pop {
+  animation: crier-chip 120ms var(--ease-power2-out);
+}
+
+/* Drawer: from the bottom on phones, from the right on desktop. */
+@keyframes crier-drawer-r {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+.drawer-in {
+  animation: crier-sheet 320ms var(--ease-out-expo) both;
+}
+@media (min-width: 640px) {
+  .drawer-in {
+    animation-name: crier-drawer-r;
+  }
+}
+
+/* Season title: lines rise from below their mask, 700ms expo.out, 80ms apart. */
+@keyframes crier-line-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+.line-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.06em;
+}
+.line-up {
+  display: block;
+  animation: crier-line-up 700ms var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+/* Countdown digit flip: y -100%→0, 300ms power3.out. */
+@keyframes crier-flip {
+  from { transform: translateY(-100%); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.flip {
+  display: inline-block;
+  animation: crier-flip 300ms var(--ease-power3-out);
+}
+
+/* Podium blocks: grow from the bottom, 600ms expo.out, 2 → 1 → 3, 150ms apart. */
+@keyframes crier-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.grow-up {
+  transform-origin: bottom;
+  animation: crier-grow 600ms var(--ease-out-expo) both;
+  animation-delay: calc(var(--i, 0) * 150ms);
+}
+
+/* Star behind podium #1: one turn per 24s. */
+.spin-24 {
+  animation: crier-spin 24s linear infinite;
+}
+
 /* Skeleton: shimmer on paper-deep, 1.2s loop. */
 @keyframes crier-shimmer {
   from { background-position: 100% 0; }

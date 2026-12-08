@@ -3,7 +3,17 @@ import { cached } from "./cache";
 import { getSnapshot } from "./chain";
 import { getKv } from "./kv";
 import { BUILDER_WALLETS, marketFlows } from "./activity";
-import { rankCallers, rankTraders, seasonOf, type CallerRow, type Season, type TraderRow } from "@/lib/season";
+import {
+  callerDetail,
+  rankCallers,
+  rankChange,
+  rankTraders,
+  seasonOf,
+  type CallerDetail,
+  type CallerRow,
+  type Season,
+  type TraderRow,
+} from "@/lib/season";
 
 export interface SeasonDto {
   season: Season;
@@ -14,6 +24,8 @@ export interface SeasonDto {
   partial: boolean;
   /** Frozen standings of the season before (null until one has ended with data). */
   previous: { season: Season; callers: CallerRow[]; traders: TraderRow[] } | null;
+  /** Per ranked caller: last results, best win, places moved since a day ago. */
+  details: Record<string, CallerDetail & { change: number | null }>;
 }
 
 async function standings(s: Season) {
@@ -40,11 +52,16 @@ export function getSeason(now = Math.floor(Date.now() / 1000)): Promise<SeasonDt
       if (p.complete) await kv.setStr(`season:${prev.id}`, JSON.stringify(previous));
     }
     const current = await standings(cur);
+    const calls = (await getSnapshot()).calls;
+    const details: SeasonDto["details"] = {};
+    for (const r of current.standing.callers)
+      details[r.caller] = { ...callerDetail(r.caller, calls, cur), change: rankChange(r.caller, calls, now) };
     return {
       ...current.standing,
       partial: !current.complete,
       updatedAt: now,
       previous: previous.callers.length || previous.traders.length ? previous : null,
+      details,
     };
   });
 }

@@ -198,11 +198,10 @@ test("D3 ladder of three calls", async ({ page }, info) => {
 test("D1 season page", async ({ page }) => {
   test.setTimeout(5 * 60_000);
   await page.goto("/season", { timeout: 4 * 60_000 });
-  await expect(page.getByRole("heading", { name: "Season", level: 1 })).toBeVisible();
-  const clock = page.getByTestId("season-clock");
-  const t0 = await clock.innerText();
-  await expect(clock).not.toHaveText(t0, { timeout: 5_000 });
+  await expect(page.getByRole("heading", { name: "The leaderboard resets Sunday.", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("season-clock").first()).toContainText(/\d+\s*d/);
   await expect(page.getByTestId("season-callers").or(page.getByText("No callers qualify yet this week."))).toBeVisible();
+  await page.getByRole("tab", { name: "Traders" }).click();
   await expect(page.getByTestId("season-traders").or(page.getByText("No traders qualify yet this week."))).toBeVisible();
   await expect(page.getByRole("region", { name: "Rules" })).toContainText("no real value");
 });
