@@ -88,7 +88,7 @@ export function TradePanel({
   url: string;
   onChanged?: () => void;
   /** Prefill side and amount from outside (B1 "Back your own call"); a new `at` applies it again. */
-  preset?: { side: Side; amount: number; at: number };
+  preset?: { side: Side; amount: number; at: number; submit?: boolean };
 }) {
   const wallet = useActiveWallet();
   const { market, reload: reloadMarket } = useMarket(call.market);
@@ -156,7 +156,9 @@ export function TradePanel({
     setNotice(null);
     try {
       await fn();
+      if (label === "buy") window.dispatchEvent(new CustomEvent("crier:buy-done", { detail: { ok: true } }));
     } catch (e) {
+      if (label === "buy") window.dispatchEvent(new CustomEvent("crier:buy-done", { detail: { ok: false } }));
       setTx(null);
       const text = friendlyError(e);
       setNotice({ kind: "error", text });
@@ -270,6 +272,17 @@ export function TradePanel({
 
 
   const ready = wallet.status === "ready" && !!wallet.publicKey;
+  // O1 "Back it": a preset with submit buys as soon as the quote is ready.
+  const [autoAt, setAutoAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (preset?.submit) setAutoAt(preset.at);
+  }, [preset]);
+  useEffect(() => {
+    if (autoAt === null || !quote || !ready || busy) return;
+    setAutoAt(null);
+    void buy();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAt, quote, ready, busy]);
   // A first trade opens two token accounts (~0.004 SOL); below this the fee cannot be paid.
   const lowSol = !!wallet.balances && wallet.balances.sol < 0.0025;
   const lowUsdc = !!wallet.balances && amountNum > wallet.balances.usdc;

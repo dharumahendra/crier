@@ -56,7 +56,7 @@ export function WindowRing({ left, total, size = 128, dark = false }: { left: nu
 
 /* ---------------- Stake (caller only, first 10 minutes) ---------------- */
 
-function useStakeAction(call: CallView, onDone: () => void) {
+export function useStakeAction(call: CallView, onDone: () => void) {
   const wallet = useActiveWallet();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);

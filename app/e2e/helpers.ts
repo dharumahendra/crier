@@ -15,3 +15,11 @@ export async function engage(page: Page) {
     )
     .toBe("1");
 }
+
+/** O1: a freshly published call opens with the post-publish sheet; check it, then close it. */
+export async function closePostPublish(page: Page) {
+  const sheet = page.getByTestId("post-publish");
+  await expect(sheet).toContainText("Your call is live.", { timeout: 60_000 });
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toHaveCount(0);
+}

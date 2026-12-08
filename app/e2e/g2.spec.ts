@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { engage } from "./helpers";
+import { engage, closePostPublish } from "./helpers";
 
 // G2 runs against the upgraded devnet program and needs NEXT_PUBLIC_G2=1 on the server.
 const HOUSE = process.env.NEXT_PUBLIC_HOUSE_CALLER ?? "6tvCZY9cmf8LcthyNegoi3LfTKF9TDL2Sn5TaMxaoT3b";
@@ -16,6 +16,7 @@ test("G2 caller stakes on their own call", async ({ page }, info) => {
   await expect(page.getByTestId("create-submit")).toBeEnabled({ timeout: 60_000 });
   await page.getByTestId("create-submit").click();
   await page.waitForURL(/\/c\/\w+/, { timeout: 120_000 });
+  await closePostPublish(page);
 
   const box = page.getByTestId("stake-your-call");
   await expect(box).toBeVisible({ timeout: 30_000 });

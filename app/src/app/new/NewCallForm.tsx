@@ -206,6 +206,7 @@ export function NewCallForm() {
   const bandMin = live ? live.price * (1 - BAND) * 1.001 : null;
   const expiryWord = preset === "1h" ? "in 1 hour" : preset === "4h" ? "in 4 hours" : endTs > 0 ? etDeadline(endTs) : "pick a time";
 
+  const firstSig = useRef<string | null>(null);
   /** One create_call through the relayer; returns the call address once confirmed. */
   const createOne = async (relayer: string, t: number, label: string, thesisHash?: Uint8Array): Promise<string> => {
     if (!input || !wallet.publicKey) throw new Error("Wallet is still loading.");
@@ -234,11 +235,13 @@ export function NewCallForm() {
     const height = await wallet.connection.getBlockHeight("confirmed");
     const conf = await confirmSignature(wallet.connection, res.signature, height + 150);
     if (conf.err) throw new Error("Call not created. The transaction failed on-chain.");
+    firstSig.current ??= res.signature as string;
     return callPda(built.market).toBase58();
   };
 
   const submit = async () => {
     if (!input || !wallet.publicKey) return;
+    firstSig.current = null;
     setBusy("Preparing your call…");
     setError(null);
     const made: string[] = [];
@@ -259,7 +262,7 @@ export function NewCallForm() {
         setBusy("Linking the ladder…");
         await postSigned("/api/ladder", await signAction(wallet, "ladder", { calls: made })).catch(() => {});
       }
-      router.push(`/c/${made[0]}?new=1`);
+      router.push(`/c/${made[0]}?new=1${firstSig.current ? `&tx=${firstSig.current}` : ""}`);
     } catch (e) {
       // Rungs already made stay on-chain: link them and open the first instead of hiding them.
       if (made.length > 1) await postSigned("/api/ladder", await signAction(wallet, "ladder", { calls: made })).catch(() => {});

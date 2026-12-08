@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { engage } from "./helpers";
+import { engage, closePostPublish } from "./helpers";
 
 /**
  * Settlement on real devnet, in two runs (a call must live at least 15 minutes):
@@ -40,6 +40,7 @@ test("open: short call, Back and Fade", async ({ page }) => {
   await expect(page.getByTestId("create-submit")).toBeEnabled({ timeout: 60_000 });
   await page.getByTestId("create-submit").click();
   await page.waitForURL(/\/c\/\w+/, { timeout: 120_000 });
+  await closePostPublish(page);
   const url = new URL(page.url());
   writeFileSync(CALL, url.pathname.split("/")[2]);
   console.log(`call page: ${page.url()} ends ${local} local`);

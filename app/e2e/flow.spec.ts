@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { engage } from "./helpers";
+import { engage, closePostPublish } from "./helpers";
 
 /**
  * Real devnet flow: a fresh burner makes a call through the relayer, backs it,
@@ -40,6 +40,8 @@ test("TC-W08 + TC-W05 + TC-W07: create a call, back it, sell", async ({ page }, 
   await page.getByTestId("create-submit").click();
 
   await page.waitForURL(/\/c\/\w+/, { timeout: 120_000 });
+
+  await closePostPublish(page);
   await expect(page.getByTestId("call-headline")).toContainText("SOL above");
   console.log(`call page: ${page.url()}`);
   // FR-35: Phoenix mark price next to the Pyth price.

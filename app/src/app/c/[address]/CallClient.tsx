@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { CallView, CallerRecord, Side } from "@crier/core";
 import { yesPrice } from "@crier/core";
@@ -18,6 +18,7 @@ import { BackYourCall, CallerStakeBadge, useCallerStake } from "@/components/Cal
 import { useStake } from "@/components/CallStake";
 import { ConvictionCard, StakeBadge, StakeBox } from "@/components/Conviction";
 import { HoldHint } from "@/components/HoldHint";
+import { PostPublishSheet } from "@/components/PostPublishSheet";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { LadderStrip } from "@/components/LadderStrip";
 
@@ -102,7 +103,20 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
   const wallet = useActiveWallet();
   const isCaller = wallet.publicKey?.toBase58() === call.caller;
   const { stake, reload: reloadStake } = useCallerStake(call, isCaller ? 10_000 : 30_000);
-  const [preset, setPreset] = useState<{ side: Side; amount: number; at: number } | undefined>();
+  const [preset, setPreset] = useState<{ side: Side; amount: number; at: number; submit?: boolean } | undefined>();
+  // O1: /new opens the call with ?new=1 (and the create signature); the sheet shows once, to the caller.
+  const [published, setPublished] = useState<{ sig: string | null } | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("new") === "1") setPublished({ sig: q.get("tx") });
+  }, []);
+  const closePublished = useCallback(() => {
+    setPublished(null);
+    const u = new URL(window.location.href);
+    u.searchParams.delete("new");
+    u.searchParams.delete("tx");
+    window.history.replaceState(null, "", u.toString());
+  }, []);
   const { stake: locked, reload: reloadLocked } = useStake(call.address, G2_ENABLED ? (isCaller ? 10_000 : 30_000) : 0);
   const rank = useSeasonRank(call.caller);
   const tape = useTape(call.market);
@@ -272,6 +286,19 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
         </div>
       </div>
       {phase === "live" && <MobileTradeBar odds={odds} />}
+      {published && isCaller && phase === "live" && (
+        <PostPublishSheet
+          call={call}
+          url={url}
+          sig={published.sig}
+          now={now}
+          backed={stake?.side === "back"}
+          stake={locked}
+          onBack={(amount) => setPreset({ side: "yes", amount, at: Date.now(), submit: true })}
+          onStaked={() => void reloadLocked()}
+          onClose={closePublished}
+        />
+      )}
     </>
   );
 }

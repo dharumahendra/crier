@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { engage } from "./helpers";
+import { engage, closePostPublish } from "./helpers";
 
 // B5: caller scores on the leaderboard and the profile (read from devnet).
 test("B5 leaderboard shows edge and sorts by it", async ({ page, isMobile }) => {
@@ -96,6 +96,7 @@ test("B4 thesis on a new call, and a take", async ({ page }, info) => {
   await expect(page.getByTestId("create-submit")).toBeEnabled({ timeout: 60_000 });
   await page.getByTestId("create-submit").click();
   await page.waitForURL(/\/c\/\w+/, { timeout: 120_000 });
+  await closePostPublish(page);
 
   await expect(page.getByTestId("thesis-quote")).toContainText(why, { timeout: 60_000 });
   await expect(page.getByTestId("thesis-quote")).toContainText("matches the on-chain hash");
@@ -180,6 +181,7 @@ test("D3 ladder of three calls", async ({ page }, info) => {
   await expect(page.getByTestId("create-submit")).toBeEnabled({ timeout: 60_000 });
   await page.getByTestId("create-submit").click();
   await page.waitForURL(/\/c\/\w+/, { timeout: 5 * 60_000 });
+  await closePostPublish(page);
 
   const strip = page.getByTestId("ladder-strip");
   await expect(strip.locator("li")).toHaveCount(3, { timeout: 60_000 });
