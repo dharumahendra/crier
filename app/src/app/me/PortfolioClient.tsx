@@ -501,7 +501,7 @@ function Empty({ text }: { text: string }) {
     <div className="mt-10 flex flex-col items-start gap-5" data-testid="portfolio-empty">
       <Star className="h-14 w-14 text-accent" />
       <p className="max-w-md text-[18px] text-paper/75">{text}</p>
-      <Link href="/#live" className="press rounded-full bg-paper px-6 py-3 text-[16px] font-semibold text-ink">
+      <Link href="/live" className="press rounded-full bg-paper px-6 py-3 text-[16px] font-semibold text-ink">
         See live calls
       </Link>
     </div>

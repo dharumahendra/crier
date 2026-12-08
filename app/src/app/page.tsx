@@ -3,26 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { sortFeed } from "@crier/core";
 import { useLivePrice, useNow, useSnapshot } from "@/components/hooks";
-import { hms } from "@/components/format";
-import { ArrowRight, ArrowUpRight, Asterisk, Kicker, Megaphone } from "@/components/ui";
-import { useFollowing } from "@/components/Follow";
-import { rankCallers, seasonOf } from "@/lib/season";
+import { ArrowRight, Asterisk, Kicker, Megaphone } from "@/components/ui";
 import { Hero } from "@/components/landing/Hero";
-import { BoardRow, BoardStat } from "@/components/landing/Board";
 import { CallerCard } from "@/components/landing/CallerCard";
 import { Settlement } from "@/components/landing/Settlement";
 import { useHistory, useLanding } from "@/components/landing/data";
-import { FollowingEmpty, SeasonBanner } from "@/components/landing/Additions";
-
-type Filter = "all" | "following" | "SOL" | "BTC" | "soon" | "settled";
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: "SOL", label: "SOL" },
-  { id: "BTC", label: "BTC" },
-  { id: "soon", label: "Ending soon" },
-  { id: "settled", label: "Settled" },
-];
-const SOON_SECS = 3600;
-const BOARD_ROWS = 6;
+import { SeasonBanner } from "@/components/landing/Additions";
+import { LiveBoard, useSeasonRanks } from "@/components/landing/LiveBoard";
+import { MakeCall } from "@/components/landing/MakeCall";
 
 interface Totals {
   trades: number;
@@ -165,23 +153,6 @@ const FAQ = [
   },
 ];
 
-/** Orange pill with a black circle arrow, the page's main call to action. */
-function MakeCall({ label = "Make a call", className = "", big = false }: { label?: string; className?: string; big?: boolean }) {
-  return (
-    <Link
-      href="/new"
-      className={`press group inline-flex items-center rounded-full font-semibold ${big ? "gap-8 bg-ink py-3 pr-3 pl-10 text-[clamp(24px,3vw,40px)] tracking-[-0.04em] text-paper" : "gap-4 bg-accent py-1.5 pr-1.5 pl-6 text-[16px] text-ink hover:bg-accent-deep"} ${className}`}
-    >
-      <span className={big ? "display" : ""}>{label}</span>
-      <span
-        className={`grid place-items-center rounded-full transition-transform duration-500 group-hover:rotate-45 ${big ? "h-[clamp(64px,7vw,96px)] w-[clamp(64px,7vw,96px)] bg-accent text-ink" : "h-10 w-10 bg-ink text-paper"}`}
-      >
-        <ArrowUpRight className={big ? "h-8 w-8" : "h-4 w-4"} />
-      </span>
-    </Link>
-  );
-}
-
 export default function Home() {
   const { data, error } = useSnapshot();
   const now = useNow();
@@ -189,9 +160,6 @@ export default function Home() {
   const landing = useLanding();
   const history = useHistory();
   const btc = useLivePrice("BTC").live;
-  const [filter, setFilter] = useState<Filter>("all");
-  const [more, setMore] = useState(false);
-  const { following: followed } = useFollowing();
 
   const calls = useMemo(() => sortFeed(data?.calls ?? []), [data]);
   const live = useMemo(() => calls.filter((c) => c.phase === "live" && c.endTs > now), [calls, now]);
@@ -203,35 +171,13 @@ export default function Home() {
     [calls],
   );
 
-  const season = seasonOf(now);
-  const seasonRows = useMemo(() => rankCallers(calls, seasonOf(now)), [calls, season.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const rankOf = useMemo(() => new Map(seasonRows.map((r, i) => [r.caller, i + 1])), [seasonRows]);
+  const { season, seasonRows, rankOf, picks } = useSeasonRanks(calls, data?.callers, now);
 
   const quote = useMemo(() => {
     const t = landing?.thesis ?? {};
     const c = [...live, ...calls].find((x) => t[x.address]);
     return c ? { text: t[c.address], caller: c.caller, call: c.address } : null;
   }, [landing, live, calls]);
-
-  const board = useMemo(() => {
-    const active = calls.filter((c) => c.phase !== "resolved" && c.phase !== "stale");
-    const done = calls.filter((c) => c.phase === "resolved" || c.phase === "stale").sort((a, b) => b.endTs - a.endTs);
-    switch (filter) {
-      case "SOL":
-      case "BTC":
-        return [...active, ...done.slice(0, 4)].filter((c) => c.asset === filter);
-      case "soon":
-        return active.filter((c) => c.phase === "live" && c.endTs - now <= SOON_SECS);
-      case "settled":
-        return done;
-      case "following":
-        return [...active, ...done.slice(0, 20)].filter((c) => followed.has(c.caller));
-      default:
-        return [...active, ...done.slice(0, 4)];
-    }
-  }, [calls, filter, now, followed]);
-  const shownRows = more ? board : board.slice(0, BOARD_ROWS);
-  const inPlay = landing ? live.reduce((s, c) => s + (landing.perCall[c.address]?.volume ?? 0), 0) : null;
 
   const top = useMemo(() => {
     const list = Object.values(data?.callers ?? {});
@@ -244,19 +190,6 @@ export default function Home() {
   }, [data, seasonRows]);
   const topVolume =
     top && landing ? calls.filter((c) => c.caller === top.caller).reduce((s, c) => s + (landing.perCall[c.address]?.volume ?? 0), 0) : null;
-
-  const picks = useMemo(() => {
-    const fromSeason = seasonRows.slice(0, 3).map((row, i) => ({ caller: row.caller, rank: i + 1, row }));
-    if (fromSeason.length >= 3) return fromSeason;
-    const seen = new Set(fromSeason.map((p) => p.caller));
-    const extra = Object.values(data?.callers ?? {})
-      .filter((r) => !seen.has(r.caller))
-      .sort((a, b) => b.callsWon - a.callsWon || (b.winRate ?? 0) - (a.winRate ?? 0))
-      .slice(0, 3 - fromSeason.length)
-      .map((r) => ({ caller: r.caller, rank: null, row: null }));
-    return [...fromSeason, ...extra];
-  }, [seasonRows, data]);
-  const scope = filter === "following" ? "following" : "all";
 
   return (
     <>
@@ -312,109 +245,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* (03) Live calls */}
-      <section id="live" className="wrap scroll-mt-24 py-20 md:py-28">
-        <Kicker n="03">On the board right now</Kicker>
-        <div className="mt-4 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <h2 className="display text-[64px] md:text-[112px] lg:text-[128px]">Live calls</h2>
-          <div role="tablist" aria-label="Whose calls" className="flex rounded-full bg-paper-deep p-1 md:mb-4">
-            {(
-              [
-                ["all", "All"],
-                ["following", `Following · ${followed.size}`],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={scope === id}
-                onClick={() => {
-                  setFilter(id);
-                  setMore(false);
-                }}
-                className={`press min-h-12 flex-1 rounded-full px-6 text-[16px] font-semibold whitespace-nowrap md:flex-none ${scope === id ? "bg-ink text-paper" : "hover:bg-ink/5"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="mt-6 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <div className="flex gap-8 md:gap-12">
-            <BoardStat label="Open calls" dot>
-              {data ? live.length : "…"}
-            </BoardStat>
-            <BoardStat label="In play">{inPlay === null ? "…" : `${whole(inPlay)} mUSDC`}</BoardStat>
-            <BoardStat label="Next settle">
-              <span className="text-accent">{next ? hms(next.endTs, now) : "—"}</span>
-            </BoardStat>
-          </div>
-          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:px-0" role="group" aria-label="Filter calls">
-            {FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={filter === f.id}
-                onClick={() => {
-                  setFilter(filter === f.id ? "all" : f.id);
-                  setMore(false);
-                }}
-                className={`press shrink-0 rounded-full border px-5 py-2.5 text-[15px] ${
-                  filter === f.id ? "border-ink bg-ink text-paper" : "border-ink/30 hover:border-ink"
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        {error && <p className="mt-8 text-rust">{error}</p>}
-        {!data && !error && <p className="mt-10 font-mono text-[14px] text-muted">Reading calls from devnet…</p>}
-        {data && board.length === 0 && filter === "following" && (
-          <FollowingEmpty picks={picks} calls={calls} callers={data.callers} following={followed.size} />
-        )}
-        {data && board.length === 0 && filter !== "following" && (
-          <p className="mt-10 text-[18px] text-ink-soft">
-            Nothing here right now.{" "}
-            <Link href="/new" className="font-semibold text-ink underline underline-offset-4">
-              Make a call
-            </Link>{" "}
-            and it shows up on this board.
-          </p>
-        )}
-        <ul className="mt-10 border-t border-rule">
-          {shownRows.map((c) => (
-            <BoardRow
-              key={c.address}
-              call={c}
-              now={now}
-              activity={landing?.perCall[c.address]}
-              thesis={landing?.thesis[c.address]}
-              rank={rankOf.get(c.caller)}
-              history={c.asset ? history[c.asset] : undefined}
-            />
-          ))}
-        </ul>
-        <div className="mt-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-          <p className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase" suppressHydrationWarning>
-            Showing {shownRows.length} of {board.length} {filter === "settled" ? "settled" : "calls"}
-            {data && <> · updated {Math.max(0, now - data.now)}s ago</>}
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            {board.length > shownRows.length && (
-              <button
-                type="button"
-                onClick={() => setMore(true)}
-                className="press inline-flex items-center gap-2 rounded-full border border-ink px-6 py-3 text-[15px] font-semibold hover:bg-ink hover:text-paper"
-              >
-                See all {board.length} <ArrowRight className="h-4 w-4" />
-              </button>
-            )}
-            <MakeCall />
-          </div>
-        </div>
-      </section>
+      {/* (03) Live calls: a preview; the full board is /live */}
+      <LiveBoard
+        variant="preview"
+        data={data}
+        error={error}
+        now={now}
+        calls={calls}
+        landing={landing}
+        history={history}
+        rankOf={rankOf}
+        picks={picks}
+      />
 
       {/* (04) For callers */}
       <section className="bg-paper-deep">

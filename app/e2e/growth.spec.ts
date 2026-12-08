@@ -146,7 +146,7 @@ test("B3 follow a caller and filter the board", async ({ page, isMobile }) => {
   await btn.click();
   await expect(btn).toHaveText("Following", { timeout: 20_000 });
 
-  await page.goto("/#live");
+  await page.goto("/live");
   // Wait for the follow list to load, or the empty state would show this week's picks instead.
   await expect(page.getByRole("tab", { name: /^Following · [1-9]/ })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("tab", { name: /^Following/ }).click();

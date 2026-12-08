@@ -211,7 +211,7 @@ function You({ s, tab, me, bar = false }: { s: SeasonDto; tab: Tab; me: string |
   const cta = isCaller ? (
     <CtaLink href="/new" label={bar ? "Make a call" : "Make a call to climb"} />
   ) : (
-    <CtaLink href="/#live" label={bar ? "Trade a call" : "Trade a call to climb"} />
+    <CtaLink href="/live" label={bar ? "Trade a call" : "Trade a call to climb"} />
   );
 
   if (idx < 0) {
@@ -357,7 +357,7 @@ function Podium({ top, tab }: { top: Ranked[]; tab: Tab }) {
                   <Icon name="plus" className="hidden h-5 w-5 md:block" />
                 </span>
                 <span className="mt-2 text-[16px] font-semibold text-accent md:text-ink">Open spot</span>
-                <Link href={tab === "callers" ? "/new" : "/#live"} className="hidden font-mono text-[12px] text-accent hover:underline md:block">
+                <Link href={tab === "callers" ? "/new" : "/live"} className="hidden font-mono text-[12px] text-accent hover:underline md:block">
                   Claim it →
                 </Link>
               </>

@@ -284,7 +284,7 @@ export function Hero({
         key={1}
         i={1}
         className="bg-char text-paper"
-        href={second ? `/c/${second.address}` : "/#live"}
+        href={second ? `/c/${second.address}` : "/live"}
         label={second?.headline}
       >
         {second ? (
@@ -435,13 +435,13 @@ export function Hero({
         </p>
         <div className="mt-auto flex flex-col gap-2">
           <Link
-            href={featured ? `/c/${featured.address}?side=yes` : "/#live"}
+            href={featured ? `/c/${featured.address}?side=yes` : "/live"}
             className="press rounded-full bg-accent py-2.5 text-center text-[14px] font-semibold text-ink hover:bg-accent-deep"
           >
             ↑ Back {pctOf(yes)}
           </Link>
           <Link
-            href={featured ? `/c/${featured.address}?side=no` : "/#live"}
+            href={featured ? `/c/${featured.address}?side=no` : "/live"}
             className="press rounded-full bg-fade py-2.5 text-center text-[14px] font-semibold text-ink hover:brightness-95"
           >
             ↓ Fade {pctOf(1 - yes)}
@@ -452,7 +452,7 @@ export function Hero({
         key={7}
         i={7}
         className="border border-white/10 bg-char text-paper"
-        href={next ? `/c/${next.address}` : "/#live"}
+        href={next ? `/c/${next.address}` : "/live"}
         label={next ? `${next.headline}: settles soon` : "Live calls"}
       >
         <p className={`${tag} text-paper/60`}>Settles in</p>

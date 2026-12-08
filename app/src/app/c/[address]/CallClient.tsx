@@ -124,7 +124,7 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
     <>
       <div className="wrap pt-6 pb-16 md:pt-10">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-3 font-mono text-[13px] tracking-[0.06em] text-ink-soft">
-          <Link href="/#live" className="hover:text-ink">
+          <Link href="/live" className="hover:text-ink">
             ← Live calls
           </Link>
           <span aria-hidden>/</span>

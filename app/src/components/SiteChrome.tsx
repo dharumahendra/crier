@@ -12,7 +12,7 @@ import { usePortfolio } from "./usePortfolio";
 import { useTelegram } from "./useTelegram";
 
 const LINKS = [
-  { href: "/#live", label: "Live calls" },
+  { href: "/live", label: "Live calls" },
   { href: "/#how", label: "How it works" },
   { href: "/callers", label: "Callers" },
   { href: "/season", label: "Season" },
@@ -310,7 +310,7 @@ const FOOTER_COLS: { title: string; links: FooterLink[] }[] = [
   {
     title: "Product",
     links: [
-      { label: "Live calls", href: "/#live" },
+      { label: "Live calls", href: "/live" },
       { label: "Make a call", href: "/new" },
       { label: "Callers", href: "/callers" },
       { label: "Stats", href: "/stats" },
