@@ -24,15 +24,16 @@ test("TC-W01 burner is created and funded", async ({ page }) => {
   await page.waitForTimeout(4000);
   expect(funding).toEqual([]);
   await engage(page); // a human gesture starts funding
-  const chip = page.getByTestId("wallet-chip");
+  const chip = page.getByTestId("wallet-chip").filter({ visible: true });
   await expect(chip).toContainText("mUSDC", { timeout: 90_000 });
   await expect.poll(() => funding.length, { timeout: 60_000 }).toBeGreaterThan(0);
   const key = await page.evaluate(() => localStorage.getItem("crier-burner"));
   expect(key).toBeTruthy();
   await chip.click();
   await expect(page.getByTestId("wallet-address")).toBeVisible();
-  const usdc = Number((await page.getByTestId("wallet-usdc").innerText()).replace(/[^0-9.]/g, ""));
-  expect(usdc).toBeGreaterThan(0);
+  // The chip shows the balance as soon as SOL lands; the mUSDC drip can follow a few seconds later.
+  const usdc = async () => Number((await page.getByTestId("wallet-usdc").innerText()).replace(/[^0-9.]/g, ""));
+  await expect.poll(usdc, { timeout: 60_000 }).toBeGreaterThan(0);
 });
 
 test("feed lists calls from devnet", async ({ page }, info) => {

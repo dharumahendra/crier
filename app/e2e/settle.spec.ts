@@ -27,7 +27,7 @@ test("open: short call, Back and Fade", async ({ page }) => {
   test.setTimeout(6 * 60_000);
   await page.goto("/new");
   await engage(page); // a human gesture starts funding
-  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
 
   await page.getByRole("radio", { name: /^Custom/ }).click();
@@ -70,7 +70,7 @@ test.describe("settle", () => {
 
     // TC-W10: claim after the keeper resolved the call, by default through Claim all on /me (A1).
     await page.goto(`/c/${call}`);
-    await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+    await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
     await expect(page.getByTestId("claim")).toBeVisible({ timeout: 120_000 });
     const before = Number((await page.getByTestId("wallet-usdc").textContent())?.replace(/[^\d.]/g, ""));
     if (process.env.SETTLE_VIA === "call") {
@@ -86,7 +86,7 @@ test.describe("settle", () => {
       await page.getByRole("button", { name: "Done" }).click();
       await expect(page.getByTestId("claim-all")).toContainText("Nothing to claim", { timeout: 60_000 });
       await page.goto(`/c/${call}`);
-      await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+      await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
     }
     await page.screenshot({ path: "../target/e2e-after-claim.png", fullPage: true });
 
@@ -96,7 +96,7 @@ test.describe("settle", () => {
       return raw ? "ok" : null;
     });
     expect(me).toBe("ok");
-    await page.getByTestId("wallet-chip").click();
+    await page.getByTestId("wallet-chip").filter({ visible: true }).click();
     await page.getByRole("link", { name: "Your calls and fees" }).click();
     await page.waitForURL(/\/u\/\w+/);
     await expect(page.getByTestId("withdraw")).toBeEnabled({ timeout: 60_000 });

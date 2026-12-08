@@ -60,8 +60,8 @@ const isActive = (path: string, href: string) => !href.startsWith("/#") && path.
 export function SiteChrome() {
   const path = usePathname();
   // The stats page is dark at every width.
-  // Pages 04, 05 and 07 run on ink, and so does their navbar.
-  const dark = path.startsWith("/stats") || path.startsWith("/me") || path.startsWith("/u/");
+  // Pages 04, 05, 07 and 08 run on ink, and so does their navbar.
+  const dark = path.startsWith("/stats") || path.startsWith("/me") || path.startsWith("/u/") || path.startsWith("/callers");
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false);
   const claimable = usePortfolio(30_000).totals?.claimable ?? 0;
@@ -125,12 +125,8 @@ export function SiteChrome() {
           </div>
           <div className="flex items-center gap-2.5">
             <NetworkSwitch className="hidden lg:block" />
-            <span className="hidden lg:block">
-              <WalletChip dark={dark} />
-            </span>
-            <span className="lg:hidden">
-              <WalletChip dark={dark} compact />
-            </span>
+            <WalletChip dark={dark} compact="below-lg" />
+
             <MakeCallButton className="hidden lg:flex" />
             <button
               type="button"

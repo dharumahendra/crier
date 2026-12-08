@@ -16,11 +16,11 @@ test("B5 leaderboard shows edge and sorts by it", async ({ page, isMobile }) => 
 
 test("B5 profile shows score pills", async ({ page }) => {
   await page.goto("/callers");
-  await page.getByTestId("leaderboard").getByRole("link", { name: "Open profile" }).first().click();
+  await page.getByTestId("caller-name").first().click();
   const pills = page.getByTestId("score-pills");
-  await expect(pills).toContainText("hit");
-  await expect(pills).toContainText("edge");
-  await expect(pills).toContainText("contrarian");
+  await expect(pills).toContainText("Hit rate");
+  await expect(pills).toContainText("Edge");
+  await expect(pills).toContainText("Contrarian");
 });
 
 // A2: the tape shows on the home page when the last day had enough trades, and items open their call.
@@ -54,7 +54,7 @@ test("A1 portfolio empty, then lists a new position", async ({ page }, info) => 
 
   await page.goto("/me");
   await engage(page);
-  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("portfolio-empty")).toContainText("No open positions", { timeout: 60_000 });
   await expect(page.getByTestId("claim-all")).toBeDisabled();
 
@@ -67,7 +67,7 @@ test("A1 portfolio empty, then lists a new position", async ({ page }, info) => 
   await page.getByTestId("trade-submit").click();
   await expect(page.getByTestId("trade-notice")).toContainText("Backed", { timeout: 120_000 });
 
-  await page.getByTestId("wallet-chip").click();
+  await page.getByTestId("wallet-chip").filter({ visible: true }).click();
   await page.getByTestId("portfolio-link").click();
   await expect(page).toHaveURL(/\/me$/);
   const row = page.getByTestId("position-row").filter({ hasText: headline });
@@ -88,7 +88,7 @@ test("B4 thesis on a new call, and a take", async ({ page }, info) => {
 
   await page.goto("/new");
   await engage(page);
-  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
   await expect(page.getByTestId("target")).not.toHaveValue("");
   await page.getByRole("radio", { name: "1h", exact: true }).click();
@@ -132,16 +132,18 @@ test("B4 thesis on a new call, and a take", async ({ page }, info) => {
 });
 
 // B3: follow a caller from /callers; the Following tab on the board shows only their calls.
-test("B3 follow a caller and filter the board", async ({ page }) => {
+test("B3 follow a caller and filter the board", async ({ page, isMobile }) => {
   test.setTimeout(3 * 60_000);
   await page.goto("/");
   await engage(page);
-  await expect(page.getByTestId("wallet-chip")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toBeVisible({ timeout: 60_000 });
 
   await page.goto("/callers");
-  const row = page.getByTestId("leaderboard").locator("tbody tr").first();
-  const name = (await row.locator("td").nth(1).locator("a").first().innerText()).trim();
-  const btn = row.getByTestId("follow");
+  const row = page.getByTestId("caller-row").first();
+  const name = (await row.getByTestId("caller-name").innerText()).trim();
+  // Phones keep Follow inside the row's details.
+  if (isMobile) await row.getByRole("button", { name: /^Show details/ }).click();
+  const btn = row.locator('[data-testid="follow"]:visible');
   await expect(btn).toBeEnabled({ timeout: 30_000 });
   if ((await btn.getAttribute("aria-pressed")) === "true") {
     await btn.click();
@@ -151,6 +153,8 @@ test("B3 follow a caller and filter the board", async ({ page }) => {
   await expect(btn).toHaveText("Following", { timeout: 20_000 });
 
   await page.goto("/#live");
+  // Wait for the follow list to load, or the empty state would show this week's picks instead.
+  await expect(page.getByRole("tab", { name: /^Following · [1-9]/ })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("tab", { name: /^Following/ }).click();
   const live = page.locator("#live");
   await expect(live.locator("li").first().or(page.getByTestId("following-empty"))).toBeVisible({ timeout: 60_000 });
@@ -161,8 +165,10 @@ test("B3 follow a caller and filter the board", async ({ page }) => {
 
   // Unfollow from the profile leaves the board empty of them.
   await page.goto("/callers");
-  await page.getByTestId("leaderboard").locator("tbody tr").first().getByTestId("follow").click();
-  await expect(page.getByTestId("leaderboard").locator("tbody tr").first().getByTestId("follow")).toHaveText("Follow", { timeout: 20_000 });
+  const again = page.getByTestId("caller-row").first();
+  if (isMobile) await again.getByRole("button", { name: /^Show details/ }).click();
+  await again.locator('[data-testid="follow"]:visible').click();
+  await expect(again.locator('[data-testid="follow"]:visible')).toHaveText("Follow", { timeout: 20_000 });
 });
 
 // D3: one form makes a 3-rung ladder; each call page links the others.
@@ -171,7 +177,7 @@ test("D3 ladder of three calls", async ({ page }, info) => {
   test.setTimeout(8 * 60_000);
   await page.goto("/new");
   await engage(page);
-  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
   await expect(page.getByTestId("target")).not.toHaveValue("");
   await page.getByRole("radio", { name: "1h", exact: true }).click();
@@ -211,7 +217,7 @@ test("D1 season page", async ({ page }) => {
 // B2: record card renders as a PNG and the profile links to it.
 test("B2 record card image", async ({ page, request }) => {
   await page.goto("/callers");
-  await page.getByTestId("leaderboard").getByRole("link", { name: "Open profile" }).first().click();
+  await page.getByTestId("caller-name").first().click();
   const href = await page.getByTestId("record-image").getAttribute("href");
   expect(href).toMatch(/^\/u\/\w+\/opengraph-image$/);
   const r = await request.get(href!);

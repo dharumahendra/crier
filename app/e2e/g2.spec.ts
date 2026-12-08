@@ -10,7 +10,7 @@ test("G2 caller stakes on their own call", async ({ page }, info) => {
   test.setTimeout(6 * 60_000);
   await page.goto("/new");
   await engage(page);
-  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
   await page.getByRole("radio", { name: "1h", exact: true }).click();
   await expect(page.getByTestId("create-submit")).toBeEnabled({ timeout: 60_000 });
@@ -48,7 +48,7 @@ test("G2 copy vault lifecycle on a caller profile", async ({ page }, info) => {
   });
   await page.goto(`/u/${HOUSE}`);
   await engage(page);
-  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
 
   const panel = page.getByTestId("copy-panel");
   await expect(panel).toContainText("Auto-back every new call.", { timeout: 60_000 });

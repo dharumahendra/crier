@@ -134,7 +134,7 @@ function Inner({ children }: { children: ReactNode }) {
       setBalances(b);
       setError(r.problems.length ? r.problems.join(" ") : null);
       // "ready" whenever balances are known: the panels then say what is missing and
-      // offer test funds, instead of a button stuck on "Setting up your walletâ€¦".
+      // offer test funds, instead of a button stuck on "Setting up your wallet…".
       setStatus(b ? "ready" : "error");
     },
     [connection, publicKey],

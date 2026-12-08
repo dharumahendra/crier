@@ -24,7 +24,7 @@ test("TC-W08 + TC-W05 + TC-W07: create a call, back it, sell", async ({ page }, 
 
   await page.goto("/new");
   await engage(page); // a human gesture starts funding
-  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("spot")).toContainText("$", { timeout: 60_000 });
 
   // TC-W09: an out-of-band target disables publishing with a clear message.

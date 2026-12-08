@@ -59,7 +59,7 @@ export function SeasonBanner({ season, now }: { season: Season; now: number }) {
 }
 
 /** The wallet's copy vaults, by caller (for the COPYING tag). */
-function useCopying() {
+export function useCopying() {
   const me = useActiveWallet().publicKey?.toBase58() ?? null;
   const [set, setSet] = useState<Set<string>>(new Set());
   useEffect(() => {

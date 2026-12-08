@@ -14,7 +14,7 @@ test("buying against a held side warns and offers to sell", async ({ page }, inf
   expect(href, "an open call on the landing page").toBeTruthy();
   await page.goto(href!);
   await engage(page);
-  await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+  await expect(page.getByTestId("wallet-chip").filter({ visible: true })).toContainText("mUSDC", { timeout: 120_000 });
 
   // No warning before holding anything.
   await page.getByTestId("side-fade").click();

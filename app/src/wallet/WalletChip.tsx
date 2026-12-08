@@ -21,7 +21,11 @@ const fmt = (n: number, d = 2) => n.toLocaleString("en-US", { maximumFractionDig
  * opens the dark wallet menu; otherwise the connect sheet (also opened from the
  * trade panel through `crier:open-wallet`).
  */
-export function WalletChip({ dark = false, compact = false }: { dark?: boolean; compact?: boolean }) {
+export function WalletChip({ dark = false, compact = false }: { dark?: boolean; compact?: boolean | "below-lg" }) {
+  // "below-lg": one chip that is compact under the lg breakpoint, so the navbar never mounts two
+  // (two chips would both open their sheet on `crier:open-wallet`).
+  const pick = (yes: string, below: string, no: string) => (compact === true ? yes : compact ? below : no);
+  const sr = pick("sr-only", "max-lg:sr-only", "");
   const w = useActiveWallet();
   const adapter = useWallet();
   const [sheet, setSheet] = useState(false);
@@ -69,25 +73,25 @@ export function WalletChip({ dark = false, compact = false }: { dark?: boolean; 
           // eslint-disable-next-line @next/next/no-img-element
           <img src={walletIcon(adapter.wallet.adapter.name, adapter.wallet.adapter.icon)} alt="" className="h-5 w-5 rounded-[5px]" />
         )}
-        <span className={`font-medium ${compact ? "sr-only" : ""}`} data-testid="wallet-pending">
+        <span className={`font-medium ${sr}`} data-testid="wallet-pending">
           {w.signer.kind === "pending" && w.signer.connecting ? "Connecting…" : "Not connected"}
         </span>
       </>
     );
-    cls += compact ? " w-11 justify-center" : " px-4";
+    cls += pick(" w-11 justify-center", " max-lg:w-11 max-lg:justify-center lg:px-4", " px-4");
   } else if (settingUp) {
     body = (
       <>
         <Icon name="spinner" className="h-4 w-4" strokeWidth={2} />
-        <span className={compact ? "sr-only" : ""}>{w.status === "funding" ? "Getting test funds…" : "Setting up wallet…"}</span>
+        <span className={sr}>{w.status === "funding" ? "Getting test funds…" : "Setting up wallet…"}</span>
       </>
     );
-    cls = `flex h-11 items-center gap-2 whitespace-nowrap rounded-full text-[15px] ${dark ? "bg-white/10 text-paper/70" : "bg-paper-deep text-ink-soft"} ${compact ? "w-11 justify-center" : "px-4"}`;
+    cls = `flex h-11 items-center gap-2 whitespace-nowrap rounded-full text-[15px] ${dark ? "bg-white/10 text-paper/70" : "bg-paper-deep text-ink-soft"} ${pick("w-11 justify-center", "max-lg:w-11 max-lg:justify-center lg:px-4", "px-4")}`;
   } else if (ready && address) {
     body = (
       <>
         <span className="relative">
-          <Identicon address={address} className={compact ? "h-9 w-9" : "h-8 w-8"} />
+          <Identicon address={address} className={pick("h-9 w-9", "h-9 w-9 lg:h-8 lg:w-8", "h-8 w-8")} />
           {claimable > 0 && (
             <Star
               spikes={10}
@@ -99,21 +103,25 @@ export function WalletChip({ dark = false, compact = false }: { dark?: boolean; 
             />
           )}
         </span>
-        <span className={`num font-medium ${compact ? "sr-only" : ""}`} data-testid="wallet-usdc">
+        <span className={`num font-medium ${sr}`} data-testid="wallet-usdc">
           {fmt(w.balances!.usdc, 0)} mUSDC
         </span>
-        {!compact && <Icon name="chevronDown" className="chev h-4 w-4 opacity-70" strokeWidth={2} />}
+        {compact !== true && <Icon name="chevronDown" className={`chev h-4 w-4 opacity-70 ${pick("", "max-lg:hidden", "")}`} strokeWidth={2} />}
       </>
     );
-    cls += compact ? " h-12 w-12 justify-center border-2 p-0" : " py-1 pr-4 pl-1.5";
+    cls += pick(
+      " h-12 w-12 justify-center border-2 p-0",
+      " max-lg:h-12 max-lg:w-12 max-lg:justify-center max-lg:border-2 max-lg:p-0 lg:py-1 lg:pr-4 lg:pl-1.5",
+      " py-1 pr-4 pl-1.5",
+    );
   } else {
     body = (
       <>
         <Icon name="wallet" className="h-5 w-5" />
-        <span className={compact ? "sr-only" : ""}>Connect wallet</span>
+        <span className={sr}>Connect wallet</span>
       </>
     );
-    cls += compact ? " w-11 justify-center" : " border-current px-4 font-medium";
+    cls += pick(" w-11 justify-center", " max-lg:w-11 max-lg:justify-center lg:border-current lg:px-4 lg:font-medium", " border-current px-4 font-medium");
   }
 
   return (
