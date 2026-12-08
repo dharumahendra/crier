@@ -4,6 +4,7 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PROTOCOL_DAO } from "@pm-amm/sdk";
 import {
   COPY_MAX_OPEN,
+  COPY_MIN_AMOUNT_RAW,
   COPY_SLIPPAGE_BPS,
   STAKE_WINDOW_SECS,
   buildCopyExecuteIx,
@@ -101,6 +102,25 @@ describe("planVaultJobs", () => {
     expect(poor.execute).toHaveLength(1);
     expect(planVaultJobs({ now, calls, vaults: [vault({ active: false })], positions: [], stakes: [], traderUsdc: cash }).execute).toHaveLength(0);
     expect(planVaultJobs({ now, calls, vaults: [vault({ open: 2 })], positions: [], stakes: [], traderUsdc: cash }).execute).toHaveLength(0);
+  });
+
+  it("ignores dust vaults and caps copies per run, so the keeper's rent cannot be drained", () => {
+    const calls = new Map(Array.from({ length: 3 }, (_, i) => [key().toBase58(), c(caller, now - 10 - i)] as const));
+    const dust = vault({ amountPerCall: COPY_MIN_AMOUNT_RAW - 1n });
+    const cash = new Map([[dust.address.toBase58(), 10_000_000n]]);
+    expect(planVaultJobs({ now, calls, vaults: [dust], positions: [], stakes: [], traderUsdc: cash }).execute).toHaveLength(0);
+
+    const many = Array.from({ length: 5 }, () => {
+      const f = Keypair.generate().publicKey;
+      return vault({ address: copyVaultPda(f, caller), follower: f, maxOpen: 3 });
+    });
+    const rich = new Map(many.map((v) => [v.address.toBase58(), 100_000_000n]));
+    expect(planVaultJobs({ now, calls, vaults: many, positions: [], stakes: [], traderUsdc: rich }).execute).toHaveLength(15);
+    const capped = planVaultJobs({ now, calls, vaults: many, positions: [], stakes: [], traderUsdc: rich, maxExecute: 4 });
+    expect(capped.execute).toHaveLength(4);
+    // The oldest call goes first across vaults, so a cap still covers the call about to leave its window.
+    const oldest = [...calls.entries()].sort((a, b) => a[1].createdTs - b[1].createdTs)[0][0];
+    expect(capped.execute.every((e) => e.call === oldest)).toBe(true);
   });
 
   it("skips calls the vault already holds; settles resolved positions and finished stakes", () => {

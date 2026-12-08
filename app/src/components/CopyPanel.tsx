@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import {
   COPY_MAX_OPEN,
+  COPY_MIN_AMOUNT_RAW,
   COPY_SLIPPAGE_BPS,
   COPY_WINDOW_SECS,
   buildCopyCloseIx,
@@ -82,7 +83,8 @@ export function CopyPanel({ caller, callerName }: { caller: string; callerName: 
   const vault = state?.vault ?? null;
   const per = Number(perCall);
   const dep = Number(deposit);
-  const validOpen = per > 0 && per <= 50 && dep >= 0 && dep <= 1_000;
+  // The keeper skips copies under COPY_MIN_AMOUNT_RAW (1 mUSDC).
+  const validOpen = per >= Number(COPY_MIN_AMOUNT_RAW) / 1e6 && per <= 50 && dep >= 0 && dep <= 1_000;
 
   const open = () =>
     run("open", async () => {
@@ -205,6 +207,7 @@ export function CopyPanel({ caller, callerName }: { caller: string; callerName: 
               <input className={input} inputMode="decimal" value={deposit} onChange={(e) => setDeposit(e.target.value.replace(/[^\d.]/g, ""))} data-testid="copy-deposit" />
             </Field>
           </div>
+          {perCall !== "" && per < 1 && <p className="mt-2 text-[13px] text-rust">At least 1 mUSDC per call.</p>}
           {per > 5 && <p className="mt-2 text-[13px] text-muted">Large copies move thin markets past the {COPY_SLIPPAGE_BPS / 100}% bound and get skipped.</p>}
           <button
             type="button"

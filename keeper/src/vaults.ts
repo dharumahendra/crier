@@ -19,6 +19,7 @@ import {
   type Clients,
   type ConfigAccount,
 } from "@crier/core";
+import { copiesAllowed, VAULT_MIN_SOL_DEFAULT } from "./floor";
 
 export interface VaultCtx {
   conn: Connection;
@@ -57,6 +58,15 @@ export async function runVaultJobs(ctx: VaultCtx, calls: Map<string, CallAccount
 
   const now = Math.floor(Date.now() / 1000);
   const plan = planVaultJobs({ now, calls, vaults, positions, stakes, traderUsdc });
+
+  if (plan.execute.length) {
+    const lamports = await conn.getBalance(keeper.publicKey, "confirmed").catch(() => 0);
+    const floor = Number(process.env.VAULT_MIN_SOL ?? VAULT_MIN_SOL_DEFAULT);
+    if (!copiesAllowed(lamports, floor)) {
+      ctx.log("vault_copies_paused", { reason: "keeper_low_sol", sol: lamports / 1e9, skipped: plan.execute.length });
+      plan.execute = [];
+    }
+  }
 
   for (const job of plan.execute) {
     const call = calls.get(job.call)!;

@@ -18,6 +18,10 @@ export const STAKE_WINDOW_SECS = 10 * 60;
 export const COPY_WINDOW_SECS = 10 * 60;
 export const COPY_MAX_OPEN = 3;
 export const COPY_SLIPPAGE_BPS = 500;
+/** Keeper-side floor per copy: dust vaults would make the keeper pay rent for nothing. */
+export const COPY_MIN_AMOUNT_RAW = 1_000_000n;
+/** Keeper-side cap on copies per run (each locks ~0.006 SOL of keeper rent until settle). */
+export const COPY_MAX_EXECUTE_PER_RUN = 20;
 const PM_SWAP_FEE_BPS = 200n;
 
 const enc = (s: string) => Buffer.from(s, "utf8");
@@ -364,12 +368,13 @@ export function planVaultJobs(input: {
   positions: CopyPositionAccount[];
   stakes: StakeAccount[];
   traderUsdc: Map<string, bigint>;
+  maxExecute?: number;
 }): VaultJobs {
   const { now, calls } = input;
   const held = new Set(input.positions.map((p) => `${p.vault.toBase58()}:${p.call.toBase58()}`));
-  const execute: VaultJobs["execute"] = [];
+  const candidates: (VaultJobs["execute"][number] & { createdTs: number })[] = [];
   for (const v of input.vaults) {
-    if (!v.active || v.open >= v.maxOpen) continue;
+    if (!v.active || v.open >= v.maxOpen || v.amountPerCall < COPY_MIN_AMOUNT_RAW) continue;
     let slots = v.maxOpen - v.open;
     let cash = input.traderUsdc.get(v.address.toBase58()) ?? 0n;
     const fresh = [...calls.entries()]
@@ -380,13 +385,18 @@ export function planVaultJobs(input: {
         now <= c.createdTs + COPY_WINDOW_SECS &&
         !held.has(`${v.address.toBase58()}:${addr}`))
       .sort((a, b) => a[1].createdTs - b[1].createdTs);
-    for (const [addr] of fresh) {
+    for (const [addr, c] of fresh) {
       if (slots <= 0 || cash < v.amountPerCall) break;
-      execute.push({ vault: v, call: addr });
+      candidates.push({ vault: v, call: addr, createdTs: c.createdTs });
       slots--;
       cash -= v.amountPerCall;
     }
   }
+  // Oldest call first across all vaults: under the cap, the call closest to the end of its window goes first.
+  const execute = candidates
+    .sort((a, b) => a.createdTs - b.createdTs)
+    .slice(0, input.maxExecute ?? COPY_MAX_EXECUTE_PER_RUN)
+    .map(({ vault, call }) => ({ vault, call }));
   const settleCopy = input.positions.filter((p) => calls.get(p.call.toBase58())?.status === "resolved");
   const settleStake = input.stakes.filter((s) => {
     const st = calls.get(s.call.toBase58())?.status;
