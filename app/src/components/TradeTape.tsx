@@ -6,7 +6,6 @@ import type { TapeDto } from "@/lib/server/activity";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { useNow } from "./hooks";
 import { SideChip, WalletTag } from "./Social";
-import { Asterisk } from "./ui";
 import { SidePill, UpdatedAgo } from "./kit";
 import { shortAddr } from "./format";
 
@@ -28,27 +27,29 @@ export function useTape(market?: string) {
   return data;
 }
 
+/** "SOL above $240.00" → "SOL > $240". */
+const shortHeadline = (h: string) => h.replace(" above ", " > ").replace(" below ", " < ").replace(/\.00\b/, "");
+
 function Item({ item, now, me }: { item: TapeItem; now: number; me: string | null }) {
+  const back = item.side === "back";
+  const sold = !/^(backed|faded)$/.test(item.verb);
   return (
-    <Link
-      href={`/c/${item.call}`}
-      className="flex shrink-0 items-center gap-3 px-6 text-[15px] whitespace-nowrap hover:text-accent-deep"
-      data-testid="tape-item"
-    >
-      <WalletTag address={item.trader} team={item.team} you={item.trader === me} />
-      <SideChip side={item.side} />
-      <span className="text-muted">{item.verb}</span>
-      <span className="font-semibold">{item.headline}</span>
-      <span className="num">{amount(item.usdc)}</span>
-      <span className="num text-muted" suppressHydrationWarning>
+    <Link href={`/c/${item.call}`} className="flex shrink-0 items-center gap-2 px-5 font-mono text-[13px] whitespace-nowrap hover:text-accent" data-testid="tape-item">
+      <span className="text-paper/75">{item.team ? "Crier team" : shortAddr(item.trader)}</span>
+      {item.trader === me && <span className="rounded-full bg-paper px-1.5 text-[11px] text-ink">you</span>}
+      <span className={`font-bold ${back ? "text-accent" : "text-fade"}`}>
+        {back ? "↑ BACK" : "↓ FADE"} {Math.round(item.usdc).toLocaleString("en-US")}
+        {sold && " sold"}
+      </span>
+      <span className="text-paper/75">· {shortHeadline(item.headline)}</span>
+      <span className="text-paper/40" suppressHydrationWarning>
         {tapeAge(item.blockTime, now)}
       </span>
-      <Asterisk className="ml-3 h-5 w-5 text-muted" />
     </Link>
   );
 }
 
-/** A2: the live tape under the hero. Hidden until there is enough activity to look alive. */
+/** Page 01 v2 LIVE TAPE: an ink strip under the navbar. Hidden until there is enough activity to look alive. */
 export function TradeTape() {
   const tape = useTape();
   const now = useNow();
@@ -62,14 +63,19 @@ export function TradeTape() {
     </div>
   );
   return (
-    <section aria-label="Recent trades" className="tape no-scrollbar overflow-x-auto bg-paper-deep py-3 text-ink" data-testid="trade-tape">
-      <div className="marquee-track" style={{ animationDuration: `${Math.max(30, tape.items.length * 6)}s` }}>
-        {[0, 1].map(run)}
+    <section aria-label="Live tape: recent trades" className="tape flex items-stretch bg-ink text-paper" data-testid="trade-tape">
+      <p className="relative z-[1] flex shrink-0 items-center gap-2 border-r border-white/15 bg-ink px-4 py-3 font-mono text-[12px] font-bold tracking-[0.14em] uppercase sm:px-6">
+        <span className="live-dot" aria-hidden />
+        <span className="hidden sm:inline">Live tape</span>
+      </p>
+      <div className="no-scrollbar min-w-0 flex-1 overflow-x-auto py-3">
+        <div className="marquee-track" style={{ animationDuration: `${Math.max(30, tape.items.length * 6)}s` }}>
+          {[0, 1].map(run)}
+        </div>
       </div>
     </section>
   );
 }
-
 /** A2: newest trades on one call, under the trade panel (page 02 v2: flat list, your rows tinted). */
 export function RecentTrades({ market }: { market: string }) {
   const tape = useTape(market);

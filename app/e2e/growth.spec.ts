@@ -151,7 +151,7 @@ test("B3 follow a caller and filter the board", async ({ page }) => {
   await expect(btn).toHaveText("Following", { timeout: 20_000 });
 
   await page.goto("/#live");
-  await page.getByRole("button", { name: "Following", exact: true }).click();
+  await page.getByRole("tab", { name: /^Following/ }).click();
   const live = page.locator("#live");
   await expect(live.locator("li").first().or(page.getByTestId("following-empty"))).toBeVisible({ timeout: 60_000 });
   // The board labels the house caller "House"; other callers by short address, as on /callers.

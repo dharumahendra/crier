@@ -13,11 +13,10 @@ import { BoardRow, BoardStat } from "@/components/landing/Board";
 import { CallerCard } from "@/components/landing/CallerCard";
 import { Settlement } from "@/components/landing/Settlement";
 import { useHistory, useLanding } from "@/components/landing/data";
+import { FollowingEmpty, SeasonBanner } from "@/components/landing/Additions";
 
 type Filter = "all" | "following" | "SOL" | "BTC" | "soon" | "settled";
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "following", label: "Following" },
   { id: "SOL", label: "SOL" },
   { id: "BTC", label: "BTC" },
   { id: "soon", label: "Ending soon" },
@@ -247,8 +246,23 @@ export default function Home() {
   const topVolume =
     top && landing ? calls.filter((c) => c.caller === top.caller).reduce((s, c) => s + (landing.perCall[c.address]?.volume ?? 0), 0) : null;
 
+  const picks = useMemo(() => {
+    const fromSeason = seasonRows.slice(0, 3).map((row, i) => ({ caller: row.caller, rank: i + 1, row }));
+    if (fromSeason.length >= 3) return fromSeason;
+    const seen = new Set(fromSeason.map((p) => p.caller));
+    const extra = Object.values(data?.callers ?? {})
+      .filter((r) => !seen.has(r.caller))
+      .sort((a, b) => b.callsWon - a.callsWon || (b.winRate ?? 0) - (a.winRate ?? 0))
+      .slice(0, 3 - fromSeason.length)
+      .map((r) => ({ caller: r.caller, rank: null, row: null }));
+    return [...fromSeason, ...extra];
+  }, [seasonRows, data]);
+  const scope = filter === "following" ? "following" : "all";
+
   return (
     <>
+      <TradeTape />
+      <SeasonBanner season={season} now={now} />
       <Hero
         featured={featured}
         second={trading.find((c) => c !== featured && c.caller !== featured?.caller) ?? trading[1] ?? null}
@@ -263,7 +277,6 @@ export default function Home() {
       />
 
       <Marquee />
-      <TradeTape />
 
       {/* (02) How a call lives */}
       <section id="how" className="scroll-mt-24 bg-ink text-paper">
@@ -304,7 +317,31 @@ export default function Home() {
       {/* (03) Live calls */}
       <section id="live" className="wrap scroll-mt-24 py-20 md:py-28">
         <Kicker n="03">On the board right now</Kicker>
-        <h2 className="display mt-4 text-[64px] md:text-[112px] lg:text-[128px]">Live calls</h2>
+        <div className="mt-4 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <h2 className="display text-[64px] md:text-[112px] lg:text-[128px]">Live calls</h2>
+          <div role="tablist" aria-label="Whose calls" className="flex rounded-full bg-paper-deep p-1 md:mb-4">
+            {(
+              [
+                ["all", "All"],
+                ["following", `Following · ${followed.size}`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={scope === id}
+                onClick={() => {
+                  setFilter(id);
+                  setMore(false);
+                }}
+                className={`press min-h-12 flex-1 rounded-full px-6 text-[16px] font-semibold whitespace-nowrap md:flex-none ${scope === id ? "bg-ink text-paper" : "hover:bg-ink/5"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="mt-6 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="flex gap-8 md:gap-12">
             <BoardStat label="Open calls" dot>
@@ -322,7 +359,7 @@ export default function Home() {
                 type="button"
                 aria-pressed={filter === f.id}
                 onClick={() => {
-                  setFilter(f.id);
+                  setFilter(filter === f.id ? "all" : f.id);
                   setMore(false);
                 }}
                 className={`press shrink-0 rounded-full border px-5 py-2.5 text-[15px] ${
@@ -337,13 +374,7 @@ export default function Home() {
         {error && <p className="mt-8 text-rust">{error}</p>}
         {!data && !error && <p className="mt-10 font-mono text-[14px] text-muted">Reading calls from devnet…</p>}
         {data && board.length === 0 && filter === "following" && (
-          <p className="mt-10 text-[18px] text-ink-soft" data-testid="following-empty">
-            {followed.size === 0 ? "You don't follow anyone yet." : "Nobody you follow has a call on the board."}{" "}
-            <Link href="/callers" className="font-semibold text-ink underline underline-offset-4">
-              Find callers to follow
-            </Link>
-            .
-          </p>
+          <FollowingEmpty picks={picks} calls={calls} callers={data.callers} following={followed.size} />
         )}
         {data && board.length === 0 && filter !== "following" && (
           <p className="mt-10 text-[18px] text-ink-soft">
