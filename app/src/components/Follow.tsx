@@ -66,7 +66,7 @@ export function FollowButton({
   size?: "sm" | "md";
   onCount?: (n: number) => void;
 }) {
-  const { following, toggle, me } = useFollowing();
+  const { following, loaded, toggle, me } = useFollowing();
   const [busy, setBusy] = useState(false);
   if (me === caller) return null;
   const on = following.has(caller);
@@ -83,7 +83,8 @@ export function FollowButton({
       type="button"
       data-testid="follow"
       aria-pressed={on}
-      disabled={busy || !me}
+      // Until the list loads every button reads "Follow"; a click then would follow instead of unfollow.
+      disabled={busy || !me || !loaded}
       onClick={async (e) => {
         e.preventDefault();
         e.stopPropagation();

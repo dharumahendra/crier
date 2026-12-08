@@ -67,13 +67,25 @@ test.describe("settle", () => {
     test.setTimeout(8 * 60_000);
     const call = readFileSync(CALL, "utf8").trim();
 
-    // TC-W10: claim after the keeper resolved the call.
+    // TC-W10: claim after the keeper resolved the call, by default through Claim all on /me (A1).
     await page.goto(`/c/${call}`);
     await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
     await expect(page.getByTestId("claim")).toBeVisible({ timeout: 120_000 });
     const before = Number((await page.getByTestId("wallet-usdc").textContent())?.replace(/[^\d.]/g, ""));
-    await page.getByTestId("claim").click();
-    await expect(page.getByTestId("trade-notice")).toContainText("Claimed", { timeout: 120_000 });
+    if (process.env.SETTLE_VIA === "call") {
+      await page.getByTestId("claim").click();
+      await expect(page.getByTestId("trade-notice")).toContainText("Claimed", { timeout: 120_000 });
+    } else {
+      await page.goto("/me");
+      await expect(page.getByTestId("claim-all")).toBeEnabled({ timeout: 120_000 });
+      await expect(page.getByTestId("claimable-total")).not.toContainText(/^0\.00/);
+      await page.getByTestId("claim-all").click();
+      await expect(page.getByTestId("claim-sheet")).toContainText(/Claimed \d+ calls?/, { timeout: 180_000 });
+      await page.getByRole("button", { name: "Done" }).click();
+      await expect(page.getByTestId("claim-all")).toContainText("Nothing to claim", { timeout: 60_000 });
+      await page.goto(`/c/${call}`);
+      await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
+    }
     await page.screenshot({ path: "../target/e2e-after-claim.png", fullPage: true });
 
     // TC-W11: the caller withdraws creator fees, then collects leftover liquidity.

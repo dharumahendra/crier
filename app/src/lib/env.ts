@@ -20,4 +20,5 @@ export const explorerAddress = (a: string) => `https://explorer.solana.com/addre
 export const HOUSE_CALLER = process.env.NEXT_PUBLIC_HOUSE_CALLER ?? "6tvCZY9cmf8LcthyNegoi3LfTKF9TDL2Sn5TaMxaoT3b";
 
 /** G2 (caller stake, copy-back vaults) needs the upgraded program; off until it is deployed. */
-export const G2_ENABLED = process.env.NEXT_PUBLIC_G2 === "1";
+// Trimmed: a value piped in from a Windows shell arrives as "﻿1\r\n".
+export const G2_ENABLED = (process.env.NEXT_PUBLIC_G2 ?? "").replace(/^﻿/, "").trim() === "1";
