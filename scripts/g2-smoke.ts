@@ -111,10 +111,10 @@ async function main() {
   const st = await fetchStake(connection, built.call);
   if (st?.amount !== raw(2)) throw new Error(`stake not recorded: ${st?.amount}`);
 
-  // 5. Dev executes the copy (permissionless).
+  // 5. The follower executes its own copy (B3: only the keeper or the follower may); 0 = program floor.
   const mints = { yesMint: clients.pm.yesMint(built.market), noMint: clients.pm.noMint(built.market) };
-  const execIx = await buildCopyExecuteIx(clients, { executor: dev.publicKey, vault, call: { caller: caller.publicKey, pmMarket: built.market }, marketState: mints });
-  step("copy_execute", await send([execIx]));
+  const execIx = await buildCopyExecuteIx(clients, { executor: follower.publicKey, vault, call: { caller: caller.publicKey, pmMarket: built.market }, marketState: mints, minOutputRaw: 0n });
+  step("copy_execute (by the follower)", await send([execIx], [follower]));
   const trader = copyTraderPda(vault);
   const yes = await bal(getAssociatedTokenAddressSync(mints.yesMint, trader, true));
   const v1 = decodeCopyVault(vault, (await connection.getAccountInfo(vault, "confirmed"))!.data);

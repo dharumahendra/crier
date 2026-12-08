@@ -1,12 +1,16 @@
 /**
  * G2 cranks: execute copy-back vaults on a caller's fresh calls, settle copy
- * positions and caller stakes once calls end. All three are permissionless;
- * the keeper only pays rent for copy positions, refunded at settlement.
+ * positions and caller stakes once calls end. Settles are permissionless;
+ * copies run only from config.keeper (B3) with a min_output from an exact quote.
+ * The keeper pays rent for copy positions, refunded at settlement.
  */
 import { AccountLayout } from "@solana/spl-token";
-import type { Connection, Keypair, TransactionInstruction } from "@solana/web3.js";
+import { PublicKey, type Connection, type Keypair, type TransactionInstruction } from "@solana/web3.js";
 import {
   buildCopyExecuteIx,
+  copyExecuteMinOutput,
+  decodeMarket,
+  type MarketState,
   buildCopySettleIx,
   buildSettleStakeIxs,
   copyCu,
@@ -68,15 +72,43 @@ export async function runVaultJobs(ctx: VaultCtx, calls: Map<string, CallAccount
     }
   }
 
+  if (plan.execute.length && !config.keeper.equals(keeper.publicKey)) {
+    ctx.log("vault_copies_paused", { reason: "not_config_keeper", configKeeper: config.keeper.toBase58(), skipped: plan.execute.length });
+    plan.execute = [];
+  }
+
+  // B3: quote each copy against the pool as it is now; min_output = quote - 1%.
+  const markets = new Map<string, MarketState>();
+  if (plan.execute.length) {
+    const keys = [...new Set(plan.execute.map((j) => calls.get(j.call)!.pmMarket.toBase58()))];
+    const infos = await conn.getMultipleAccountsInfo(keys.map((k) => new PublicKey(k)), "confirmed");
+    keys.forEach((k, i) => infos[i] && markets.set(k, decodeMarket(infos[i]!.data)));
+  }
+
   for (const job of plan.execute) {
     const call = calls.get(job.call)!;
     const key = `exec:${job.vault.address.toBase58()}:${job.call}`;
+    const market = markets.get(call.pmMarket.toBase58());
+    const minOutputRaw = market
+      ? copyExecuteMinOutput({
+          market,
+          now: Math.floor(Date.now() / 1000),
+          amountInRaw: job.vault.amountPerCall,
+          fade: job.vault.fade,
+          initialPriceBps: call.initialPriceBps,
+        })
+      : null;
+    if (minOutputRaw === null) {
+      ctx.log("copy_skip", { vault: job.vault.address.toBase58(), call: job.call, reason: market ? "price_moved_past_floor" : "market_unreadable" });
+      continue;
+    }
     await attempt(key, async () => {
       const ix = await buildCopyExecuteIx(clients, {
         executor: keeper.publicKey,
         vault: job.vault.address,
         call,
         marketState: { yesMint: clients.pm.yesMint(call.pmMarket), noMint: clients.pm.noMint(call.pmMarket) },
+        minOutputRaw,
       });
       return ctx.send([copyCu(), ix], "copy_execute", key);
     });

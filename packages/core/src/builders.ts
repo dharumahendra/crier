@@ -202,6 +202,28 @@ export async function buildResolveIx(
     .instruction();
 }
 
+/**
+ * B4, permissionless: resolve an Open or Stale call from a posted, fully verified
+ * Pyth update that is the first price at or after end_ts.
+ */
+export async function buildResolveExactIx(
+  clients: Clients,
+  p: { call: Pick<CallAccount, "caller" | "pmMarket">; resolver: PublicKey; priceUpdate: PublicKey },
+): Promise<TransactionInstruction> {
+  return clients.program.methods
+    .resolveCallExact()
+    .accountsPartial({
+      resolver: p.resolver,
+      config: configPda(),
+      call: callPda(p.call.pmMarket),
+      callerProfile: callerProfilePda(p.call.caller),
+      callerAuthority: callerAuthorityPda(p.call.caller),
+      market: p.call.pmMarket,
+      priceUpdate: p.priceUpdate,
+    })
+    .instruction();
+}
+
 /** Permissionless: after end_ts + void_after with no resolution. */
 export async function buildMarkStaleIx(
   clients: Clients,

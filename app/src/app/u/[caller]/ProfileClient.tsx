@@ -338,7 +338,7 @@ export function ProfileClient({
           </ul>
         )}
       </section>
-      <Kicker className="mt-10">Records are kept by the Crier program on Solana. Calls settled by the admin after a missed price window do not count.</Kicker>
+      <Kicker className="mt-10">Records are kept by the Crier program on Solana. Every call settles from Pyth; early admin-settled calls do not count.</Kicker>
     </div>
   );
 }

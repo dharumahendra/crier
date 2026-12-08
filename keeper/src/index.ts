@@ -5,7 +5,10 @@
  * stakes (VAULT_JOBS=0 turns that off). Anyone can do this; the keeper just
  * makes sure it happens on time. Devnet only.
  *
- * Env: KEEPER_SECRET_KEY (JSON byte array) or KEEPER_KEYPAIR (path),
+ * Calls that miss the sponsor window, or go Stale, settle from the first Pyth
+ * price after end_ts via resolve_call_exact when PYTH_API_KEY is set (B4).
+ *
+ * Env: KEEPER_SECRET_KEY (JSON byte array) or KEEPER_KEYPAIR (path), PYTH_API_KEY (optional),
  *      RPC_URL, RPC_FALLBACK_URLS (comma list), TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (optional), PORT (optional health).
  */
 import { readFileSync } from "node:fs";
@@ -29,6 +32,7 @@ import { maybeHouseCall } from "./house";
 import { runVaultJobs } from "./vaults";
 import { sendOnce } from "./send";
 import { claimAll, postFaucet, refillWallets, REFILL_MS } from "./refill";
+import { resolveExact } from "./exact";
 
 const PRIMARY = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 const FALLBACKS = (process.env.RPC_FALLBACK_URLS ?? "https://api.devnet.solana.com").split(",").map((s) => s.trim()).filter(Boolean);
@@ -97,7 +101,12 @@ const inflight = new Set<string>();
 let houseBusy = false;
 let vaultBusy = false;
 const alerted = new Set<string>();
-const stats = { resolved: 0, staled: 0, lastScan: 0, lastTick: 0 };
+const stats = { resolved: 0, resolvedExact: 0, staled: 0, lastScan: 0, lastTick: 0 };
+/** B4: Pyth API key for historical updates (Benchmarks/Hermes); without it missed calls wait for anyone who has one. */
+const PYTH_API_KEY = (process.env.PYTH_API_KEY ?? "").trim();
+const EXACT_RETRY_MS = 5 * 60_000;
+const exactTriedAt = new Map<string, number>();
+let exactBusy = false;
 
 async function scan() {
   try {
@@ -120,6 +129,29 @@ async function scan() {
       runVaultJobs({ conn: conns[0], clients, keeper, config, send, log }, snap.raw.calls)
         .catch((e) => log("vault_error", { error: String(e).slice(0, 300) }))
         .finally(() => (vaultBusy = false));
+    }
+    if (PYTH_API_KEY && !exactBusy && config) {
+      // B4: calls that missed the sponsor window (or went Stale) settle from the first Pyth price after end_ts.
+      const cfg = config;
+      const missed = [...snap.raw.calls.entries()].filter(([addr, c]) => {
+        if (c.status === "resolved" || !c.asset) return false;
+        if (Date.now() - (exactTriedAt.get(addr) ?? 0) < EXACT_RETRY_MS) return false;
+        if (c.status === "stale") return true;
+        const delay = cfg.feeds.find((f) => f.feedId === c.feedId)?.maxPublishDelay ?? FEEDS[c.asset].maxPublishDelay;
+        return now > c.endTs + delay + 60;
+      });
+      if (missed.length) {
+        exactBusy = true;
+        void (async () => {
+          for (const [addr, call] of missed.slice(0, 5)) {
+            exactTriedAt.set(addr, Date.now());
+            const r = await resolveExact({ conn: conns[0], clients, keeper, call, apiKey: PYTH_API_KEY, log, address: addr });
+            if (r === "ok") stats.resolvedExact++;
+          }
+        })()
+          .catch((e) => log("exact_error", { error: String(e).slice(0, 300) }))
+          .finally(() => (exactBusy = false));
+      }
     }
     if (watch.size) log("scan", { watching: watch.size, open: [...snap.raw.calls.values()].filter((c) => c.status === "open").length });
   } catch (e) {
@@ -161,7 +193,10 @@ async function tick() {
     } else if (d === "missed") {
       if (!alerted.has(addr)) {
         alerted.add(addr);
-        await alert(`window missed for ${addr} (${call.asset} end ${new Date(call.endTs * 1000).toISOString()}); it will need mark_stale + admin settlement`);
+        await alert(
+          `window missed for ${addr} (${call.asset} end ${new Date(call.endTs * 1000).toISOString()}); ` +
+            (PYTH_API_KEY ? "settling from the first Pyth price after end (resolve_call_exact)" : "set PYTH_API_KEY to settle it with resolve_call_exact"),
+        );
       }
       if (now >= call.endTs + config.voidAfter && !inflight.has(addr)) {
         inflight.add(addr);

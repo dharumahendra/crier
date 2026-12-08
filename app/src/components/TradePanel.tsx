@@ -484,8 +484,8 @@ export function TradePanel({
           <p className="kicker text-ink/70">Stale</p>
           <p className="display mt-3 text-[34px]">No price in window</p>
           <p className="mt-2 text-[15px] leading-snug opacity-85">
-            No Pyth price landed inside the window after expiry. An admin settles calls like this after 24 hours; they are
-            marked admin-settled and do not count toward the caller&apos;s record.
+            The sponsor feed published no price inside the window after expiry. Anyone can still settle this call from the
+            first Pyth price after expiry, proven on-chain; nobody picks the result. It counts like any other call.
           </p>
         </div>
       )}

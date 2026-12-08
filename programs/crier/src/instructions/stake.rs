@@ -137,13 +137,14 @@ pub struct SettleStake<'info> {
     pub token_program: Program<'info, Token>,
 }
 
-/// Permissionless once the call is over: a win returns the stake, a loss sends
-/// it to the treasury, a stale or admin-settled call refunds it (not counted).
+/// Permissionless once the call is resolved: a win returns the stake, a loss sends
+/// it to the treasury. A Stale call waits for `resolve_call_exact` (B4), so going
+/// stale is never a way out of a loss. Calls settled by the former admin path
+/// (`admin_resolved`, before B4) still refund.
 pub fn settle_stake_handler(ctx: Context<SettleStake>) -> Result<()> {
     let call = &ctx.accounts.call;
     let returned = match call.status {
-        CallStatus::Open => return err!(CrierError::NotSettled),
-        CallStatus::Stale => true,
+        CallStatus::Open | CallStatus::Stale => return err!(CrierError::NotSettled),
         CallStatus::Resolved => call.admin_resolved || call.outcome == Outcome::Yes,
     };
     let amount = ctx.accounts.stake_vault.amount;

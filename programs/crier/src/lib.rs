@@ -42,12 +42,17 @@ pub mod crier {
         instructions::withdraw_fees::withdraw_fees_handler(ctx)
     }
 
-    pub fn mark_stale(ctx: Context<MarkStale>) -> Result<()> {
-        instructions::stale::mark_stale_handler(ctx)
+    pub fn set_keeper(ctx: Context<UpdateConfig>, keeper: Pubkey) -> Result<()> {
+        instructions::config::set_keeper_handler(ctx, keeper)
     }
 
-    pub fn admin_resolve_stale(ctx: Context<AdminResolveStale>, yes_wins: bool) -> Result<()> {
-        instructions::stale::admin_resolve_stale_handler(ctx, yes_wins)
+    /// B4: permissionless, from the first Pyth price at or after `end_ts`; also settles Stale calls.
+    pub fn resolve_call_exact(ctx: Context<ResolveCallExact>) -> Result<()> {
+        instructions::resolve_call::resolve_call_exact_handler(ctx)
+    }
+
+    pub fn mark_stale(ctx: Context<MarkStale>) -> Result<()> {
+        instructions::stale::mark_stale_handler(ctx)
     }
 
     pub fn stake_on_call(ctx: Context<StakeOnCall>, amount: u64) -> Result<()> {
@@ -78,8 +83,8 @@ pub mod crier {
         instructions::copy::copy_close_handler(ctx)
     }
 
-    pub fn copy_execute(ctx: Context<CopyExecute>) -> Result<()> {
-        instructions::copy::copy_execute_handler(ctx)
+    pub fn copy_execute(ctx: Context<CopyExecute>, min_output: u64) -> Result<()> {
+        instructions::copy::copy_execute_handler(ctx, min_output)
     }
 
     pub fn copy_settle(ctx: Context<CopySettle>) -> Result<()> {

@@ -62,4 +62,8 @@ pub enum CrierError {
     CopyStillOpen,
     #[msg("Call belongs to another caller")]
     WrongCaller,
+    #[msg("Price update is not the first Pyth price at or after the call's end")]
+    NotFirstPriceAfterEnd,
+    #[msg("Only the keeper or the vault's follower can execute a copy")]
+    NotCopyExecutor,
 }

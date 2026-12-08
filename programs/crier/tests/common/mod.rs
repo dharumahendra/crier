@@ -255,6 +255,57 @@ pub fn set_price_update_full(
     svm.set_account(address, acc).unwrap();
 }
 
+/// A posted (e.g. historical) Pyth update with an explicit `prev_publish_time`.
+pub fn set_posted_update(
+    svm: &mut LiteSVM,
+    address: Pubkey,
+    owner: Pubkey,
+    feed_id: [u8; 32],
+    price: i64,
+    prev_publish_time: i64,
+    publish_time: i64,
+    level: VerificationLevel,
+) {
+    let update = PriceUpdateV2 {
+        write_authority: Pubkey::new_unique(),
+        verification_level: level,
+        price_message: PriceFeedMessage {
+            feed_id,
+            price,
+            conf: 1_000,
+            exponent: PYTH_EXPO,
+            publish_time,
+            prev_publish_time,
+            ema_price: price,
+            ema_conf: 1_000,
+        },
+        posted_slot: 1,
+    };
+    let mut data = Vec::new();
+    update.try_serialize(&mut data).unwrap();
+    data.resize(PriceUpdateV2::LEN, 0);
+    let acc = owned_account(svm, owner, data);
+    svm.set_account(address, acc).unwrap();
+}
+
+pub fn resolve_exact_ix(resolver: &Pubkey, call: &Pubkey, caller: &Pubkey, market: &Pubkey, price_update: Pubkey) -> Instruction {
+    Instruction {
+        program_id: crier::ID,
+        accounts: crier::accounts::ResolveCallExact {
+            resolver: *resolver,
+            config: config_pda(),
+            call: *call,
+            caller_profile: profile_pda(caller),
+            caller_authority: caller_authority(caller),
+            market: *market,
+            price_update,
+            pm_amm_program: crier::pm_amm::ID,
+        }
+        .to_account_metas(None),
+        data: crier::instruction::ResolveCallExact {}.data(),
+    }
+}
+
 /// Writes a fully-verified sponsor feed account (owner = Pyth Receiver).
 pub fn set_price(svm: &mut LiteSVM, address: Pubkey, feed_id: [u8; 32], price: i64, publish_time: i64) {
     set_price_update_full(svm, address, PYTH_RECEIVER_ID, feed_id, price, PYTH_EXPO, publish_time, VerificationLevel::Full);
@@ -357,6 +408,14 @@ pub fn update_config_ix(admin: &Pubkey, params: ConfigParams) -> Instruction {
         program_id: crier::ID,
         accounts: crier::accounts::UpdateConfig { admin: *admin, config: config_pda() }.to_account_metas(None),
         data: crier::instruction::UpdateConfig { params }.data(),
+    }
+}
+
+pub fn set_keeper_ix(admin: &Pubkey, keeper: Pubkey) -> Instruction {
+    Instruction {
+        program_id: crier::ID,
+        accounts: crier::accounts::UpdateConfig { admin: *admin, config: config_pda() }.to_account_metas(None),
+        data: crier::instruction::SetKeeper { keeper }.data(),
     }
 }
 

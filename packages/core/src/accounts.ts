@@ -72,6 +72,8 @@ export interface ConfigAccount {
   voidAfter: number;
   maxOpenCalls: number;
   feeds: FeedEntryAccount[];
+  /** B3: the wallet allowed (with each vault's follower) to run copy_execute. */
+  keeper: PublicKey;
 }
 
 export function assetForFeedId(feedId: string): AssetSymbol | null {
@@ -143,6 +145,7 @@ export function decodeConfig(data: Buffer | Uint8Array): ConfigAccount {
       sigmaBps: f.sigma_bps,
       maxPublishDelay: num(f.max_publish_delay),
     })),
+    keeper: a.keeper,
   };
 }
 

@@ -13,6 +13,7 @@ import { callerAuthorityUsdc, callPda, configPda } from "./pda";
 import { CU_HEAVY, type Clients } from "./builders";
 import { ComputeBudgetProgram } from "@solana/web3.js";
 import type { CallAccount } from "./accounts";
+import { quoteBuy, type MarketState } from "./quote";
 
 export const STAKE_WINDOW_SECS = 10 * 60;
 export const COPY_WINDOW_SECS = 10 * 60;
@@ -44,6 +45,34 @@ export function copyMinOutput(amountInRaw: bigint, initialPriceBps: number, fade
   return (amountInRaw * (10_000n - PM_SWAP_FEE_BPS) * 10_000n) / (side * BigInt(10_000 + COPY_SLIPPAGE_BPS));
 }
 
+/** B3: the keeper's tolerance below its exact quote of the pool it just read. */
+export const COPY_QUOTE_TOLERANCE_BPS = 100;
+
+/**
+ * B3: `min_output` the keeper passes to copy_execute: its exact quote (with
+ * pm-AMM accrual) less 1%, so a front-run of more than 1% makes the copy fail
+ * instead of filling worse. Null when even the quote is under the program's
+ * floor (opening price + 5%): the copy would fail, so skip it this round.
+ */
+export function copyExecuteMinOutput(p: {
+  market: MarketState;
+  now: number;
+  amountInRaw: bigint;
+  fade: boolean;
+  initialPriceBps: number;
+}): bigint | null {
+  const floor = copyMinOutput(p.amountInRaw, p.initialPriceBps, p.fade);
+  let q;
+  try {
+    q = quoteBuy({ market: p.market, now: p.now, amountUsdc: Number(p.amountInRaw) / 1e6, side: p.fade ? "no" : "yes", slippageBps: COPY_QUOTE_TOLERANCE_BPS });
+  } catch {
+    return null;
+  }
+  if (BigInt(q.expectedOutRaw) < floor) return null;
+  const min = BigInt(q.minOutRaw);
+  return min > floor ? min : floor;
+}
+
 /** Seconds left for the caller to stake on a call (0 when closed). */
 export function stakeWindowLeft(createdTs: number, now: number): number {
   return Math.max(0, createdTs + STAKE_WINDOW_SECS - now);
@@ -52,8 +81,9 @@ export function stakeWindowLeft(createdTs: number, now: number): number {
 export type StakeOutcome = "locked" | "returned" | "forfeited" | "refunded";
 
 export function stakeOutcome(call: Pick<CallAccount, "status" | "outcome" | "adminResolved">): StakeOutcome {
-  if (call.status === "open") return "locked";
-  if (call.status === "stale" || call.adminResolved) return "refunded";
+  // A stale call still settles from the first Pyth price after its end (B4); only the retired admin path refunded.
+  if (call.status === "open" || call.status === "stale") return "locked";
+  if (call.adminResolved) return "refunded";
   return call.outcome === "yes" ? "returned" : "forfeited";
 }
 
@@ -286,15 +316,15 @@ interface MarketMints {
   noMint: PublicKey;
 }
 
-/** Permissionless (keeper): buy the vault's side of a new call of its caller. */
+/** Keeper or the vault's follower (B3): buy the vault's side of a new call of its caller. */
 export async function buildCopyExecuteIx(
   clients: Clients,
-  p: { executor: PublicKey; vault: PublicKey; call: Pick<CallAccount, "caller" | "pmMarket">; marketState: MarketMints },
+  p: { executor: PublicKey; vault: PublicKey; call: Pick<CallAccount, "caller" | "pmMarket">; marketState: MarketMints; minOutputRaw: bigint },
 ): Promise<TransactionInstruction> {
   const trader = copyTraderPda(p.vault);
   const call = callPda(p.call.pmMarket);
   return clients.program.methods
-    .copyExecute()
+    .copyExecute(new BN(p.minOutputRaw.toString()))
     .accountsPartial({
       executor: p.executor,
       config: configPda(),
@@ -398,9 +428,6 @@ export function planVaultJobs(input: {
     .slice(0, input.maxExecute ?? COPY_MAX_EXECUTE_PER_RUN)
     .map(({ vault, call }) => ({ vault, call }));
   const settleCopy = input.positions.filter((p) => calls.get(p.call.toBase58())?.status === "resolved");
-  const settleStake = input.stakes.filter((s) => {
-    const st = calls.get(s.call.toBase58())?.status;
-    return st === "resolved" || st === "stale";
-  });
+  const settleStake = input.stakes.filter((s) => calls.get(s.call.toBase58())?.status === "resolved");
   return { execute, settleCopy, settleStake };
 }

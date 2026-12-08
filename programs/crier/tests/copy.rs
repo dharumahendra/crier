@@ -82,7 +82,7 @@ fn close_ix(follower: &Pubkey, vault: &Pubkey, follower_usdc: Pubkey) -> Instruc
     }
 }
 
-fn execute_ix(executor: &Pubkey, vault: &Pubkey, caller: &Pubkey, c: &CreatedCall) -> Instruction {
+fn execute_ix(executor: &Pubkey, vault: &Pubkey, caller: &Pubkey, c: &CreatedCall, min_output: u64) -> Instruction {
     let trader = trader_pda(vault);
     let k = &c.keys;
     Instruction {
@@ -110,7 +110,7 @@ fn execute_ix(executor: &Pubkey, vault: &Pubkey, caller: &Pubkey, c: &CreatedCal
             pm_amm_program: crier::pm_amm::ID,
         }
         .to_account_metas(None),
-        data: crier::instruction::CopyExecute {}.data(),
+        data: crier::instruction::CopyExecute { min_output }.data(),
     }
 }
 
@@ -170,6 +170,8 @@ fn setup(amount: u64, max_open: u8, fade: bool) -> S {
     let follower = funded_keypair(&mut env.svm, 1_000_000_000);
     let follower_usdc = give_tokens(&mut env.svm, &follower.pubkey(), &MUSDC_MINT, 100 * ONE_USDC);
     let keeper = funded_keypair(&mut env.svm, 1_000_000_000);
+    let admin = env.admin.insecure_clone();
+    expect_ok(send(&mut env.svm, &[set_keeper_ix(&admin.pubkey(), keeper.pubkey())], &admin, &[]), "set_keeper");
     let ix = open_ix(&follower.pubkey(), &caller.pubkey(), follower_usdc, amount, max_open, fade, 50 * ONE_USDC);
     expect_ok(send(&mut env.svm, &[ix], &follower, &[]), "copy_open");
     let vault = vault_pda(&follower.pubkey(), &caller.pubkey());
@@ -177,7 +179,7 @@ fn setup(amount: u64, max_open: u8, fade: bool) -> S {
 }
 
 fn execute(s: &mut S, c: &CreatedCall) -> TxResult {
-    let ix = execute_ix(&s.keeper.pubkey(), &s.vault, &s.caller.pubkey(), c);
+    let ix = execute_ix(&s.keeper.pubkey(), &s.vault, &s.caller.pubkey(), c, 0);
     let kp = s.keeper.insecure_clone();
     send(&mut s.env.svm, &[ix], &kp, &[])
 }
@@ -260,7 +262,7 @@ fn window_cap_pause_and_wrong_caller() {
     // another caller's call is never copied by this vault
     let stranger = s.env.caller();
     let other = create_default_call(&mut s.env, &stranger);
-    let ix = execute_ix(&s.keeper.pubkey(), &s.vault, &stranger.pubkey(), &other);
+    let ix = execute_ix(&s.keeper.pubkey(), &s.vault, &stranger.pubkey(), &other, 0);
     let kp = s.keeper.insecure_clone();
     expect_code(send(&mut s.env.svm, &[ix], &kp, &[]), crier_err(CrierError::WrongCaller));
 
@@ -294,6 +296,42 @@ fn slippage_bound_rejects_a_moved_market() {
     expect_ok(send(&mut s.env.svm, &[swap_ix(&whale, &c.keys, SwapDirection::UsdcToYes, 50 * ONE_USDC, creator)], &whale.kp, &[]), "whale");
     assert!(execute(&mut s, &c).is_err(), "copy must not buy far above the opening price");
     assert_eq!(read_vault(&s.env.svm, &s.vault).open, 0);
+}
+
+/// B3: a stranger cannot execute (so no buy, copy, sell in one transaction);
+/// the follower can; the keeper's tight min_output is honoured.
+#[test]
+fn only_keeper_or_follower_execute_and_min_output_binds() {
+    let mut s = setup(5 * ONE_USDC, 3, false);
+    let c = new_call(&mut s);
+
+    // a sandwich bot: buys YES, executes the copy, would sell after — refused at the copy
+    let bot = trader(&mut s.env.svm, &c.keys, 20 * ONE_USDC);
+    let creator = ata(&caller_authority(&s.caller.pubkey()), &MUSDC_MINT);
+    let front = swap_ix(&bot, &c.keys, SwapDirection::UsdcToYes, 2 * ONE_USDC, creator);
+    let copy = execute_ix(&bot.kp.pubkey(), &s.vault, &s.caller.pubkey(), &c, 0);
+    expect_code(send(&mut s.env.svm, &[front, copy], &bot.kp, &[]), crier_err(CrierError::NotCopyExecutor));
+
+    // the keeper's exact quote: asking for more than the pool gives fails, nothing moves
+    let ix = execute_ix(&s.keeper.pubkey(), &s.vault, &s.caller.pubkey(), &c, 1_000 * ONE_USDC);
+    let kp = s.keeper.insecure_clone();
+    assert!(send(&mut s.env.svm, &[ix], &kp, &[]).is_err(), "min_output above the pool's output must fail");
+    assert_eq!(read_vault(&s.env.svm, &s.vault).open, 0);
+
+    // the follower may run its own copy
+    let f = s.follower.insecure_clone();
+    let ix = execute_ix(&f.pubkey(), &s.vault, &s.caller.pubkey(), &c, 0);
+    expect_ok(send(&mut s.env.svm, &[ix], &f, &[]), "follower executes");
+    assert_eq!(read_vault(&s.env.svm, &s.vault).open, 1);
+}
+
+#[test]
+fn only_the_admin_sets_the_keeper() {
+    let mut s = setup(5 * ONE_USDC, 3, false);
+    let intruder = funded_keypair(&mut s.env.svm, 1_000_000_000);
+    let ix = set_keeper_ix(&intruder.pubkey(), intruder.pubkey());
+    expect_code(send(&mut s.env.svm, &[ix], &intruder, &[]), crier_err(CrierError::Unauthorized));
+    assert_eq!(read_config(&s.env.svm).keeper, s.keeper.pubkey());
 }
 
 #[test]

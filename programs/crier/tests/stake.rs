@@ -129,15 +129,32 @@ fn a_lost_call_sends_the_stake_to_the_treasury() {
     assert_eq!(token_balance(&s.env.svm, &s.caller_usdc), 80 * ONE_USDC);
 }
 
+/// B4: a Stale call is not a way out of a lost stake: the stake waits for the
+/// trustless resolution, then follows the real outcome.
 #[test]
-fn a_stale_call_refunds_the_stake() {
+fn a_stale_call_keeps_the_stake_until_its_real_outcome() {
     let mut s = setup();
     expect_ok(stake(&mut s, 7 * ONE_USDC), "stake");
     set_time(&mut s.env.svm, s.c.end_ts + 86_400 + 1);
     let r = funded_keypair(&mut s.env.svm, 1_000_000_000);
     expect_ok(send(&mut s.env.svm, &[mark_stale_ix(&s.c.call, &s.caller.pubkey())], &r, &[]), "mark stale");
+    expect_code(crank(&mut s), crier_err(CrierError::NotSettled));
+
+    let posted = Pubkey::new_unique();
+    set_posted_update(
+        &mut s.env.svm,
+        posted,
+        PYTH_RECEIVER_ID,
+        SOL_FEED_ID,
+        usd(60.0),
+        s.c.end_ts - 1,
+        s.c.end_ts + 1,
+        pyth_solana_receiver_sdk::price_update::VerificationLevel::Full,
+    );
+    let ix = resolve_exact_ix(&r.pubkey(), &s.c.call, &s.caller.pubkey(), &s.c.keys.market, posted);
+    expect_ok(send(&mut s.env.svm, &[ix], &r, &[]), "resolve_call_exact");
     expect_ok(crank(&mut s), "settle");
-    assert_eq!(token_balance(&s.env.svm, &s.caller_usdc), 100 * ONE_USDC);
+    assert_eq!(token_balance(&s.env.svm, &s.treasury_usdc), 7 * ONE_USDC, "lost call: stake to the treasury");
 }
 
 #[test]

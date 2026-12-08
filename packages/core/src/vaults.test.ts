@@ -62,7 +62,7 @@ describe("stake helpers", () => {
     expect(stakeOutcome({ status: "resolved", outcome: "yes", adminResolved: false })).toBe("returned");
     expect(stakeOutcome({ status: "resolved", outcome: "no", adminResolved: false })).toBe("forfeited");
     expect(stakeOutcome({ status: "resolved", outcome: "no", adminResolved: true })).toBe("refunded");
-    expect(stakeOutcome({ status: "stale", outcome: "pending", adminResolved: false })).toBe("refunded");
+    expect(stakeOutcome({ status: "stale", outcome: "pending", adminResolved: false })).toBe("locked");
   });
 });
 
@@ -143,7 +143,8 @@ describe("planVaultJobs", () => {
     });
     expect(plan.execute).toHaveLength(0);
     expect(plan.settleCopy.map((p) => p.call.toBase58())).toEqual([r.toBase58()]);
-    expect(plan.settleStake.map((p) => p.call.toBase58())).toEqual([r.toBase58(), s.toBase58()]);
+    // B4: a stale call's stake waits for the trustless resolution (going stale is no refund)
+    expect(plan.settleStake.map((p) => p.call.toBase58())).toEqual([r.toBase58()]);
   });
 });
 
@@ -182,7 +183,10 @@ describe("builders", () => {
       vault,
       call: { caller, pmMarket: market },
       marketState: { yesMint: Keypair.generate().publicKey, noMint: Keypair.generate().publicKey },
+      minOutputRaw: 12_345_678n,
     });
+    // data = 8-byte discriminator + u64 min_output
+    expect(ix.data.readBigUInt64LE(8)).toBe(12_345_678n);
     const keys = ix.keys.map((k) => k.pubkey.toBase58());
     expect(keys).toContain(getAssociatedTokenAddressSync(MUSDC_MINT, PROTOCOL_DAO, true).toBase58());
     expect(keys).toContain(callerAuthorityUsdc(caller).toBase58());

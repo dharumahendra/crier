@@ -70,8 +70,8 @@ export default async function CallersPage({ searchParams }: { searchParams: Prom
       <div className="mt-4 flex flex-wrap items-end justify-between gap-6">
         <h1 className="display text-[80px] md:text-[150px]">Callers</h1>
         <p className="max-w-md text-[17px] leading-relaxed text-ink-soft">
-          Every record here is kept by the Crier program on Solana. A call counts once Pyth settles it; calls settled by the admin
-          after a missed price window are not counted.
+          Every record here is kept by the Crier program on Solana. A call counts once Pyth settles it. A few early calls settled by
+          the admin before resolution became fully trustless are not counted.
         </p>
       </div>
       {rows.length === 0 ? (

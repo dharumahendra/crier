@@ -172,7 +172,7 @@ export default async function SeasonPage() {
         </h2>
         <ul className="mt-4 max-w-3xl list-disc space-y-2 pl-5 text-[15px] text-ink-soft">
           <li>A season is one UTC week, Monday 00:00 to Sunday 23:59. Standings refresh every few minutes.</li>
-          <li>Calls settled by the admin after a missed price window do not count, the same as the on-chain record.</li>
+          <li>Every call settled from Pyth counts; the few early admin-settled calls do not, the same as the on-chain record.</li>
           <li>Wallets run by the Crier team are excluded. Prizes are test mUSDC on Solana devnet: they have no real value.</li>
           <li>Prizes are sent by hand after the week ends, after a check for wash trading between linked wallets.</li>
         </ul>

@@ -14,133 +14,6 @@ export type Crier = {
   },
   "instructions": [
     {
-      "name": "adminResolveStale",
-      "discriminator": [
-        26,
-        1,
-        110,
-        218,
-        41,
-        230,
-        74,
-        23
-      ],
-      "accounts": [
-        {
-          "name": "admin",
-          "signer": true,
-          "relations": [
-            "config"
-          ]
-        },
-        {
-          "name": "config",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  111,
-                  110,
-                  102,
-                  105,
-                  103
-                ]
-              }
-            ]
-          }
-        },
-        {
-          "name": "call",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  99,
-                  97,
-                  108,
-                  108
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "call.pm_market",
-                "account": "call"
-              }
-            ]
-          }
-        },
-        {
-          "name": "callerProfile",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  112,
-                  114,
-                  111,
-                  102,
-                  105,
-                  108,
-                  101
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "call.caller",
-                "account": "call"
-              }
-            ]
-          }
-        },
-        {
-          "name": "callerAuthority",
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  97,
-                  117,
-                  116,
-                  104,
-                  111,
-                  114,
-                  105,
-                  116,
-                  121
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "call.caller",
-                "account": "call"
-              }
-            ]
-          }
-        },
-        {
-          "name": "market",
-          "writable": true
-        },
-        {
-          "name": "pmAmmProgram",
-          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
-        }
-      ],
-      "args": [
-        {
-          "name": "yesWins",
-          "type": "bool"
-        }
-      ]
-    },
-    {
       "name": "copyClose",
       "discriminator": [
         48,
@@ -992,7 +865,12 @@ export type Crier = {
           "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
         }
       ],
-      "args": []
+      "args": [
+        {
+          "name": "minOutput",
+          "type": "u64"
+        }
+      ]
     },
     {
       "name": "copyOpen",
@@ -2371,6 +2249,185 @@ export type Crier = {
       "args": []
     },
     {
+      "name": "resolveCallExact",
+      "docs": [
+        "B4: permissionless, from the first Pyth price at or after `end_ts`; also settles Stale calls."
+      ],
+      "discriminator": [
+        123,
+        22,
+        176,
+        189,
+        1,
+        158,
+        87,
+        164
+      ],
+      "accounts": [
+        {
+          "name": "resolver",
+          "docs": [
+            "Anyone. Only pays the tx fee."
+          ],
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "call",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  97,
+                  108,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "call.pm_market",
+                "account": "call"
+              }
+            ]
+          }
+        },
+        {
+          "name": "callerProfile",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  114,
+                  111,
+                  102,
+                  105,
+                  108,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "call.caller",
+                "account": "call"
+              }
+            ]
+          }
+        },
+        {
+          "name": "callerAuthority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  97,
+                  117,
+                  116,
+                  104,
+                  111,
+                  114,
+                  105,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "call.caller",
+                "account": "call"
+              }
+            ]
+          }
+        },
+        {
+          "name": "market",
+          "writable": true
+        },
+        {
+          "name": "priceUpdate",
+          "docs": [
+            "Any `PriceUpdateV2` owned by the Pyth Receiver (Anchor checks the owner),",
+            "e.g. a historical update posted for this resolution."
+          ]
+        },
+        {
+          "name": "pmAmmProgram",
+          "address": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "setKeeper",
+      "discriminator": [
+        102,
+        94,
+        23,
+        78,
+        157,
+        222,
+        243,
+        214
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "keeper",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "settleStake",
       "discriminator": [
         89,
@@ -3095,6 +3152,16 @@ export type Crier = {
       "code": 6029,
       "name": "wrongCaller",
       "msg": "Call belongs to another caller"
+    },
+    {
+      "code": 6030,
+      "name": "notFirstPriceAfterEnd",
+      "msg": "Price update is not the first Pyth price at or after the call's end"
+    },
+    {
+      "code": 6031,
+      "name": "notCopyExecutor",
+      "msg": "Only the keeper or the vault's follower can execute a copy"
     }
   ],
   "types": [
@@ -3431,6 +3498,15 @@ export type Crier = {
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "keeper",
+            "docs": [
+              "B3: the only wallet besides a vault's follower that may run `copy_execute`",
+              "(set by `set_keeper`). Appended last: older Config accounts have spare",
+              "zeroed space here, since `feeds` is far below MAX_FEEDS."
+            ],
+            "type": "pubkey"
           }
         ]
       }

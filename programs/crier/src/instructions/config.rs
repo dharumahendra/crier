@@ -90,3 +90,9 @@ pub fn update_config_handler(ctx: Context<UpdateConfig>, params: ConfigParams) -
     params.apply(&mut ctx.accounts.config);
     Ok(())
 }
+
+/// B3: names the keeper wallet allowed to execute copies (Pubkey::default() = followers only).
+pub fn set_keeper_handler(ctx: Context<UpdateConfig>, keeper: Pubkey) -> Result<()> {
+    ctx.accounts.config.keeper = keeper;
+    Ok(())
+}

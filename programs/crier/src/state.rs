@@ -33,6 +33,10 @@ pub struct Config {
     #[max_len(MAX_FEEDS)]
     pub feeds: Vec<FeedEntry>,
     pub bump: u8,
+    /// B3: the only wallet besides a vault's follower that may run `copy_execute`
+    /// (set by `set_keeper`). Appended last: older Config accounts have spare
+    /// zeroed space here, since `feeds` is far below MAX_FEEDS.
+    pub keeper: Pubkey,
 }
 
 impl Config {

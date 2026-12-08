@@ -361,13 +361,23 @@ pub struct CopyExecute<'info> {
     pub pm_amm_program: Program<'info, PmAmm>,
 }
 
-/// D2: permissionless. Buys the vault's side of a new call of the copied caller,
-/// once per call, inside COPY_WINDOW_SECS, at most `max_open` at a time, and at
-/// most COPY_SLIPPAGE_BPS worse than the opening price (enforced by pm-AMM's min_output).
-pub fn copy_execute_handler(ctx: Context<CopyExecute>) -> Result<()> {
+/// D2: buys the vault's side of a new call of the copied caller, once per call,
+/// inside COPY_WINDOW_SECS, at most `max_open` at a time.
+///
+/// B3 (sandwich resistance): only `config.keeper` or the vault's own follower may
+/// execute, so nobody can wrap the copy between their own buy and sell in one
+/// transaction. The executor passes `min_output` from an exact quote of the pool
+/// it just read (the keeper uses a 1% tolerance); the program never accepts less
+/// than COPY_SLIPPAGE_BPS worse than the opening price, even from the keeper.
+pub fn copy_execute_handler(ctx: Context<CopyExecute>, min_output: u64) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     let v = &ctx.accounts.vault;
     let call = &ctx.accounts.call;
+    let executor = ctx.accounts.executor.key();
+    require!(
+        executor == v.follower || (executor == ctx.accounts.config.keeper && executor != Pubkey::default()),
+        CrierError::NotCopyExecutor
+    );
     require!(v.active, CrierError::CopyPaused);
     require!(v.open < v.max_open, CrierError::CopyTooManyOpen);
     require!(call.status == CallStatus::Open && now < call.end_ts, CrierError::CopyWindowClosed);
@@ -376,7 +386,7 @@ pub fn copy_execute_handler(ctx: Context<CopyExecute>) -> Result<()> {
 
     let amount_in = v.amount_per_call;
     let fade = v.fade;
-    let min_output = copy_min_output(amount_in, call.initial_price_bps, fade)?;
+    let min_output = min_output.max(copy_min_output(amount_in, call.initial_price_bps, fade)?);
 
     let vault_key = v.key();
     let bump = [v.trader_bump];

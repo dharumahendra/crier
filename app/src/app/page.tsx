@@ -239,7 +239,7 @@ const FAQ = [
   },
   {
     q: "What if the price feed stalls?",
-    a: "A call settles only from a Pyth price published inside its window after expiry (SOL 75 s, BTC 150 s). If none lands, the call goes stale; an admin settles it after 24 hours and it is marked admin-settled, so it does not count toward the caller's record.",
+    a: "A call settles only from a Pyth price published inside its window after expiry (SOL 75 s, BTC 150 s). If none lands, anyone can settle it later from the first Pyth price after expiry: the program checks that update's previous publish time is before expiry, so exactly one price qualifies. There is no admin override.",
   },
   {
     q: "How are opening odds set?",
@@ -537,8 +537,8 @@ export default function Home() {
           <h2 className="display tighten mx-auto mt-8 max-w-5xl text-[64px] md:text-[150px] lg:text-[180px]">No opinions at expiry.</h2>
           <p className="mx-auto mt-10 max-w-3xl text-[17px] leading-relaxed text-paper/70 md:text-[20px]">
             Calls resolve from the Pyth SOL/USD and BTC/USD feed accounts, read inside a fixed window after expiry (SOL 75 s, BTC
-            150 s). Ties go to NO. If no price lands in time, the call goes stale and an admin settles it after 24 hours, outside
-            the caller&apos;s record.
+            150 s). Ties go to NO. If no price lands in time, anyone settles it later from the first Pyth price after expiry,
+            proven on-chain. There is no admin override.
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             {["SOL/USD · updates ~40s", "BTC/USD · updates ~60-100s", "VerificationLevel::Full"].map((t) => (
