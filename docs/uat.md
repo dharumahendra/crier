@@ -1,6 +1,6 @@
-﻿# UAT log
+# UAT log
 
-User acceptance testing for Crier on Solana devnet, following spec Â§10. Scenarios are given to the participant in plain words, with no technical instructions. Any help from the builder counts as a failure.
+User acceptance testing for Crier on Solana devnet, following spec §10. Scenarios are given to the participant in plain words, with no technical instructions. Any help from the builder counts as a failure.
 
 Live app: https://crier-sol.vercel.app
 
@@ -8,15 +8,15 @@ Live app: https://crier-sol.vercel.app
 
 | ID | Scenario | Required | Status | Evidence |
 |---|---|---|---|---|
-| UAT-01 | Make a call and share it | yes | Builder only so far; needs caller participants | E2E `flow.spec.ts` (create â†’ back â†’ sell, about 25 s) |
+| UAT-01 | Make a call and share it | yes | Builder only so far; needs caller participants | E2E `flow.spec.ts` (create → back → sell, about 25 s) |
 | UAT-02 | New follower trades within 60 s of opening a link | yes | Builder only so far | Perf: see "Measurements" |
-| UAT-03 | Back from Solflare on a phone | yes | **Passed after fix F-01** (6 Dec, iOS Solflare) | Swaps at 11:06:31 and 11:07:06 WIB from `5cMUâ€¦aRY8` |
+| UAT-03 | Back from Solflare on a phone | yes | **Passed after fix F-01** (6 Dec, iOS Solflare) | Swaps at 11:06:31 and 11:07:06 WIB from `5cMU…aRY8` |
 | UAT-04 | Sell part of a position | no | Builder: passes after F-08 (sell 50%, then the rest) | `flow.spec.ts` |
 | UAT-05 | Resolve and claim | yes | Passed (keeper resolved in 18 to 49 s; claim through the UI) | `settle.spec.ts`; keeper `resolve_ok` logs, 6 Dec 03:02 and 03:04 UTC |
 | UAT-06 | Caller checks and withdraws fees | yes | Passed through the UI (builder) | `settle.spec.ts` |
 | UAT-07 | Pick a trustworthy caller | no | Open | `/callers`, `/u/<caller>` |
 | UAT-08 | Share to a Telegram group, a friend trades | no | Open | Share card checked (OG image renders) |
-| UAT-09 | Trace a result: Pyth update â†’ resolve tx â†’ explorer | yes | Open (needs a reviewer) | Call page "How this call settles" |
+| UAT-09 | Trace a result: Pyth update → resolve tx → explorer | yes | Open (needs a reviewer) | Call page "How this call settles" |
 | UAT-10 | Follow on Phoenix with real money | no | Builder: warning and correct market page | `ShareBar` |
 
 ## Findings
@@ -31,11 +31,11 @@ Live app: https://crier-sol.vercel.app
 | F-06 | 6 Dec 10:35 | Smoke test of the Vercel deploy | Vercel had no env vars: relayer 503, no SOL drip (new users could not trade), share cards pointed to localhost. | Critical | Env set and redeployed; E2E run against production | 13/13 E2E passed on `crier-sol.vercel.app` |
 | F-08 | 6 Dec 12:20 | Review against UAT-04 | Sell always sold the whole position, so `sell half` was impossible. | Medium | `43f0dc5`: 25% / 50% / All picker, re-quoted by simulation | E2E sells half, checks the rest, sells the rest |
 | F-09 | 6 Dec 14:10 | E2E regression | After a sell the position kept the old number; the browser read the public devnet RPC directly, which answered 429 or served old balances, and the position was read once. Many Indonesian mobile users share one IP, so a group opening a link at once would hit this. | High | `ce25550`: re-read until it changes, poll every 20 s. `5437801`: browser RPC through `/api/rpc` (keyed RPC, allowlisted methods, keyless fallbacks), confirmations by HTTP polling | E2E asserts no direct public-RPC request from the browser; 19/19 on production |
-| F-10 | 6 Dec 14:20 | Code review | The new-call form showed garbled text ("Ã¢â‚¬Â¦") in its progress messages. | Low | `5437801` | Visual |
+| F-10 | 6 Dec 14:20 | Code review | The new-call form showed garbled text ("â€¦") in its progress messages. | Low | `5437801` | Visual |
 | F-11 | 6 Dec 13:40 | Wallet menu screenshot | "Use your own wallet" opened the menu at the top of the page, off screen on a phone. | Medium | `8f62fe6`: scrolls the menu into view | E2E `toBeInViewport` |
 | F-12 | 6 Dec 21:00 | User, Solflare (desktop) | Publishing a call failed: "Expected exactly create_call, the fee account and the deposit." Solflare adds a priority-fee instruction to a transaction no one else has signed yet, and the relayer allowlist saw an extra instruction. The instant wallet was not affected. | High | `b6e0890`: the relayer presigns (`/api/relay/presign`, allowlist + limits, nothing sent), then the wallet signs a tx that already carries another signature and leaves it unchanged; the validator accepts one capped CU limit and one capped price at any position and names unexpected programs | User published a call from Solflare; E2E `flow.spec.ts` passes on production (7 Dec, 33 s) |
-| F-13 | 7 Dec 00:50 | E2E regression | New wallets got 0 mUSDC: the shared pm-AMM faucet answered 429 ("hit its daily cap", a global cap shared by every team). The publish and trade buttons stayed on "Setting up your walletâ€¦" with no explanation. | High | `1d81407`: `/api/drip/usdc` sends 100 mUSDC from the drip wallet's stock when the faucet refuses; the keeper claims the faucet hourly for the drip wallet; the buttons show what is missing and offer test funds; relayer defaults 60 calls/day, floor 0.15 SOL | Fallback sent 100 mUSDC to a fresh wallet on production; drip stock refilled by the keeper (800 â†’ 1,800 mUSDC) |
-| F-14 | 8 Dec 08:50 | E2E on production after enabling G2 | The G2 UI stayed hidden: `NEXT_PUBLIC_G2` was stored as `ï»¿1\r\n` because it was piped in from PowerShell. | High | Value re-entered as exactly `1`; `b97cb34`: the flag ignores a BOM and whitespace | `g2.spec.ts` stake and copy pass on production |
+| F-13 | 7 Dec 00:50 | E2E regression | New wallets got 0 mUSDC: the shared pm-AMM faucet answered 429 ("hit its daily cap", a global cap shared by every team). The publish and trade buttons stayed on "Setting up your wallet…" with no explanation. | High | `1d81407`: `/api/drip/usdc` sends 100 mUSDC from the drip wallet's stock when the faucet refuses; the keeper claims the faucet hourly for the drip wallet; the buttons show what is missing and offer test funds; relayer defaults 60 calls/day, floor 0.15 SOL | Fallback sent 100 mUSDC to a fresh wallet on production; drip stock refilled by the keeper (800 → 1,800 mUSDC) |
+| F-14 | 8 Dec 08:50 | E2E on production after enabling G2 | The G2 UI stayed hidden: `NEXT_PUBLIC_G2` was stored as `﻿1\r\n` because it was piped in from PowerShell. | High | Value re-entered as exactly `1`; `b97cb34`: the flag ignores a BOM and whitespace | `g2.spec.ts` stake and copy pass on production |
 | F-15 | 8 Dec 08:50 | E2E on production (B3) | Right after a page load every Follow button read "Follow" until the wallet's list arrived; a click in that gap followed again instead of unfollowing. | Medium | `b97cb34`: Follow buttons are disabled until the list loads | B3 passes on production, desktop and mobile |
 | F-16 | 8 Dec 09:00 | E2E on production (copy vault) | One `copy_open` failed with a bare "Simulation failed." and no reason; the rerun passed. | Low | `4dea18d`: the UI shows the RPC's reason and the console keeps the full logs | Rerun passed; watch for a repeat |
 | F-17 | 8 Dec 09:30 | Perf run on production (TC-N02) | A fresh wallet got 0 mUSDC after many test wallets from one IP: the mUSDC fallback drip allows 3 per IP per hour (SOL drip was raised to 20 for CGNAT in F-04, mUSDC was not). | Medium | Set `USDC_DRIP_PER_IP_PER_HOUR=20` on Vercel and redeployed (8 Dec) | Env verified as exactly `20` |
@@ -43,18 +43,18 @@ Live app: https://crier-sol.vercel.app
 
 ## Measurements
 
-See `target/perf.json` after `PERF=1 E2E_BASE_URL=â€¦ pnpm --filter @crier/app e2e e2e/perf.spec.ts --project=mobile`. Results are copied below when taken.
+See `target/perf.json` after `PERF=1 E2E_BASE_URL=… pnpm --filter @crier/app e2e e2e/perf.spec.ts --project=mobile`. Results are copied below when taken.
 
 | Test | Profile | Result |
 |---|---|---|
-| TC-N01: call page LCP (target < 2.5 s) | Pixel 7, 150 ms RTT, 1.6 Mbps, 4Ã— CPU | **median 1.07 s** (runs 2.45, 0.70, 1.07 s) |
-| TC-N01: open link with a brand-new wallet â†’ trade button usable (target: first trade < 60 s) | same | **median 8.3 s** (max 11.1 s), including devnet funding |
-| TC-N02: click Back â†’ confirmed, 20 trades (target p50 < 2 s) | Pixel 7, normal network | **p50 0.99 s, p95 3.56 s** |
+| TC-N01: call page LCP (target < 2.5 s) | Pixel 7, 150 ms RTT, 1.6 Mbps, 4× CPU | **median 1.07 s** (runs 2.45, 0.70, 1.07 s) |
+| TC-N01: open link with a brand-new wallet → trade button usable (target: first trade < 60 s) | same | **median 8.3 s** (max 11.1 s), including devnet funding |
+| TC-N02: click Back → confirmed, 20 trades (target p50 < 2 s) | Pixel 7, normal network | **p50 0.99 s, p95 3.56 s** |
 
-Taken 6 Dec 2026 ~11:50 WIB against https://crier-sol.vercel.app, call `AjJdSbbiâ€¦`. The 20 test trades (1 mUSDC each) come from a test wallet and appear in `/stats`.
+Taken 6 Dec 2026 ~11:50 WIB against https://crier-sol.vercel.app, call `AjJdSbbi…`. The 20 test trades (1 mUSDC each) come from a test wallet and appear in `/stats`.
 
 ## Wave 2 (community): how to run it
 
 1. Share a live call link in a group with this message: "Open this on your phone and bet 5 test dollars that the call is wrong. No install needed. Tell me what confused you."
-2. Ask each participant the five questions in spec Â§10.6 and add a row per finding above.
-3. Sign-off (spec Â§10.7) before submitting.
+2. Ask each participant the five questions in spec §10.6 and add a row per finding above.
+3. Sign-off (spec §10.7) before submitting.
