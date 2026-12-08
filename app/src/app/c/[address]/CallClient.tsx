@@ -21,6 +21,7 @@ import { HoldHint } from "@/components/HoldHint";
 import { PostPublishSheet } from "@/components/PostPublishSheet";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { LadderStrip } from "@/components/LadderStrip";
+import { useSeasonRank } from "@/components/useSeasonRank";
 
 function StatBox({ label, children, testId }: { label: string; children: React.ReactNode; testId?: string }) {
   return (
@@ -31,25 +32,6 @@ function StatBox({ label, children, testId }: { label: string; children: React.R
       </p>
     </div>
   );
-}
-
-/** The caller's place on this week's season board (only when ranked). */
-function useSeasonRank(caller: string) {
-  const [rank, setRank] = useState<number | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/season")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((s: { callers?: { caller: string }[] } | null) => {
-        const i = s?.callers?.findIndex((c) => c.caller === caller) ?? -1;
-        if (live) setRank(i >= 0 ? i + 1 : null);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [caller]);
-  return rank;
 }
 
 /** Phone only: Back / Fade within thumb reach until the full trade panel is on screen. */

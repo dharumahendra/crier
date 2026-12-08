@@ -576,6 +576,18 @@ a:hover .mark-spin {
   animation: crier-ring 1.6s 850ms ease-out infinite;
 }
 
+/* Wizard step: x 24→0 + fade, 240ms. */
+@keyframes crier-step {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+.step-in {
+  animation: crier-step 240ms var(--ease-power2-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-in { animation: none; }
+}
+
 /* Toasts: y 16→0 + fade, 220ms power2.out. */
 @keyframes crier-toast {
   from { opacity: 0; transform: translateY(16px); }

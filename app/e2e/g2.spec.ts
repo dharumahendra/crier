@@ -51,9 +51,17 @@ test("G2 copy vault lifecycle on a caller profile", async ({ page }, info) => {
   await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
 
   const panel = page.getByTestId("copy-panel");
-  await expect(panel).toContainText("Copy Crier house", { timeout: 60_000 });
-  await page.getByTestId("copy-per-call").fill("1");
-  await page.getByTestId("copy-deposit").fill("3");
+  await expect(panel).toContainText("Auto-back every new call.", { timeout: 60_000 });
+  // O2 wizard: fund, set the rules, review and start.
+  await page.getByTestId("copy-start").click();
+  const wiz = page.getByTestId("copy-wizard");
+  await wiz.getByRole("radio", { name: "Custom" }).click();
+  await wiz.getByLabel("Deposit (mUSDC)").fill("3");
+  await wiz.getByRole("button", { name: /Set the rules/ }).click();
+  await wiz.getByRole("radio", { name: "Custom" }).click();
+  await wiz.getByLabel("Per call (mUSDC)").fill("1");
+  await wiz.getByRole("button", { name: /Review/ }).click();
+  await expect(wiz).toContainText("first 10 min");
   await page.getByTestId("copy-open").click();
   await expect(page.getByTestId("copy-notice")).toContainText("Copying Crier house: Back 1 mUSDC", { timeout: 120_000 });
   await expect(page.getByTestId("copy-status")).toContainText("Copying: Back 1 mUSDC per call", { timeout: 30_000 });
@@ -72,5 +80,5 @@ test("G2 copy vault lifecycle on a caller profile", async ({ page }, info) => {
   await expect(page.getByTestId("copy-notice")).toContainText("Withdrew 3 mUSDC", { timeout: 120_000 });
   await page.getByTestId("copy-close").click();
   await expect(page.getByTestId("copy-notice")).toContainText("Vault closed", { timeout: 120_000 });
-  await expect(panel).toContainText("Copy Crier house", { timeout: 30_000 });
+  await expect(panel).toContainText("Auto-back every new call.", { timeout: 30_000 });
 });
