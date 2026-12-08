@@ -15,10 +15,22 @@ export function CopyVaultList() {
   const [rows, setRows] = useState<CopyVaultDto[] | null>(null);
   useEffect(() => {
     if (!me) return;
-    fetch(`/api/copy/vaults?follower=${me}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { vaults: null }))
-      .then((j: { vaults: CopyVaultDto[] | null }) => setRows(j.vaults))
-      .catch(() => setRows(null));
+    let alive = true;
+    // The server reads every vault in one scan shared for 15 s, so a vault opened
+    // seconds ago can be missing from the first answer: refresh on the same beat.
+    const load = () =>
+      fetch(`/api/copy/vaults?follower=${me}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: { vaults: CopyVaultDto[] } | null) => {
+          if (alive && j) setRows(j.vaults);
+        })
+        .catch(() => {});
+    void load();
+    const t = setInterval(load, 15_000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
   }, [me]);
   if (!rows?.length) return null;
   return (
