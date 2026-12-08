@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ComputeBudgetProgram, PublicKey, type TransactionInstruction } from "@solana/web3.js";
 import {
   FEEDS,
@@ -30,6 +30,7 @@ import { opposingHolding } from "@/lib/opposite";
 import { OddsBar } from "./OddsBar";
 import { ShareActions, useShare } from "./ShareBar";
 import { TxSheet, type TxState } from "./TxSheet";
+import { toast } from "./Toast";
 import { ArrowRight } from "./ui";
 
 const PRESETS = [1, 5, 20];
@@ -144,7 +145,8 @@ export function TradePanel({
 
   const afterTx = async (text: string, sig: string, sheet: Omit<TxState, "stage" | "sig">) => {
     setNotice({ kind: "ok", text, sig });
-    setTx({ stage: "success", sig, ...sheet });
+    setTx(null);
+    toast.rich({ tone: "ok", title: sheet.title ?? text, body: sheet.detail, action: { label: "View transaction", href: explorerTx(sig), external: true } });
     await Promise.all([reloadMarket(), reloadPosition(position ?? { yesRaw: 0n, noRaw: 0n, usdcRaw: 0n }), wallet.refresh()]);
     onChanged?.();
   };
@@ -156,7 +158,9 @@ export function TradePanel({
       await fn();
     } catch (e) {
       setTx(null);
-      setNotice({ kind: "error", text: friendlyError(e) });
+      const text = friendlyError(e);
+      setNotice({ kind: "error", text });
+      toast.rich({ tone: "error", title: "Transaction failed", body: text });
       setShake((s) => s + 1);
     } finally {
       setBusy(null);
@@ -193,9 +197,11 @@ export function TradePanel({
       const after = await freshOdds(marketKey);
       const shares = `${fmtTok(res.q.expectedOutRaw)} ${side.toUpperCase()} shares`;
       await afterTx(`${verb} with ${mUsdc(amountNum)}. You hold about ${fmtTok(res.q.expectedOutRaw)} ${side.toUpperCase()}.`, res.sig, {
-        title: `${verb} for ${money(amountNum)}`,
+        title: `${verb} ${mUsdc(amountNum)}`,
         detail: after !== null ? `${shares} · odds moved ${pct(before)} → ${pct(after)} YES.` : `${shares}.`,
       });
+      if (call.phase === "live")
+        toast.rich({ tone: "info", title: "Tell the room why?", body: "One line under Takes. Your side shows next to it.", action: { label: "Add a take", href: "#takes" } });
     });
 
   const prepareSell = (s: Side, percent: SellPortion = sellPct) =>
@@ -262,7 +268,6 @@ export function TradePanel({
       });
     });
 
-  const closeSheet = useCallback(() => setTx(null), []);
 
   const ready = wallet.status === "ready" && !!wallet.publicKey;
   // A first trade opens two token accounts (~0.004 SOL); below this the fee cannot be paid.
@@ -324,7 +329,7 @@ export function TradePanel({
     <section id="trade" aria-label="Trade" className={`scroll-mt-32 rounded-[28px] p-5 transition-colors sm:p-7 ${tone}`}>
       {open && (
         <>
-          {odds !== null && odds !== undefined && <OddsBar yes={odds} tone="orange" />}
+          {odds !== null && odds !== undefined && <OddsBar yes={odds} tone="orange" sides />}
 
           <div className="mt-6 grid grid-cols-2 gap-1 rounded-2xl bg-ink/10 p-1.5" role="radiogroup" aria-label="Side">
             {(["yes", "no"] as Side[]).map((s) => {
@@ -601,7 +606,7 @@ export function TradePanel({
         <ShareActions call={call} url={url} className={`mt-5 ${tone.includes("text-paper") ? "text-paper" : "text-ink"}`} />
       )}
 
-      {tx && <TxSheet tx={tx} onClose={closeSheet} onShare={share} />}
+      {tx && <TxSheet tx={tx} />}
     </section>
   );
 }

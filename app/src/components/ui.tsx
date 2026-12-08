@@ -142,6 +142,11 @@ const ICONS = {
   thumbDown: "M17 13V4h3v9h-3Zm0 0-4 7a2 2 0 0 1-2-2v-3H6a2 2 0 0 1-2-2.3l1.2-6A2 2 0 0 1 7.2 4H17",
   share: "M12 3v12M7 8l5-5 5 5M5 13v7h14v-7",
   ladder: "M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10",
+  checkCircle: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8 12.3l2.7 2.7L16 9.7",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  pin: "M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11Zm0-9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
 } as const;
 export type IconName = keyof typeof ICONS;
 

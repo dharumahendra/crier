@@ -576,6 +576,33 @@ a:hover .mark-spin {
   animation: crier-ring 1.6s 850ms ease-out infinite;
 }
 
+/* Toasts: y 16→0 + fade, 220ms power2.out. */
+@keyframes crier-toast {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.toast-in {
+  animation: crier-toast 220ms var(--ease-power2-out) both;
+}
+
+/* New item in Recent trades / Takes: accent/15 fades to transparent over 1.2s. */
+@keyframes crier-new {
+  from { background-color: rgb(255 96 0 / 0.15); }
+  to { background-color: transparent; }
+}
+.new-item {
+  animation: crier-new 1.2s var(--ease-out-expo);
+}
+
+/* WindowRing under 2:00: pulse once a second. */
+@keyframes crier-ring-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.ring-urgent {
+  animation: crier-ring-pulse 1s ease-in-out infinite;
+}
+
 /* ChipAmount select: scale .96→1, 120ms. */
 @keyframes crier-chip {
   from { transform: scale(0.96); }

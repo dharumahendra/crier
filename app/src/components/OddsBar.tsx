@@ -1,7 +1,18 @@
 import { pct } from "./format";
 
 /** The crowd's odds on the call: YES (Back) against NO (Fade). */
-export function OddsBar({ yes, tone = "orange", size = "lg" }: { yes: number; tone?: "orange" | "dark" | "light"; size?: "sm" | "lg" }) {
+export function OddsBar({
+  yes,
+  tone = "orange",
+  size = "lg",
+  sides = false,
+}: {
+  yes: number;
+  tone?: "orange" | "dark" | "light";
+  size?: "sm" | "lg";
+  /** Label as BACK / FADE (page 02 v2 trade panel) instead of YES / NO. */
+  sides?: boolean;
+}) {
   const y = Math.min(0.99, Math.max(0.01, yes));
   const colors = {
     orange: { yes: "text-ink", no: "text-ink/45", fill: "bg-ink", rest: "bg-paper/45" },
@@ -10,9 +21,9 @@ export function OddsBar({ yes, tone = "orange", size = "lg" }: { yes: number; to
   }[tone];
   return (
     <div>
-      <div className={`display flex items-baseline justify-between ${size === "lg" ? "text-[40px] sm:text-[52px]" : "text-2xl"}`}>
-        <span className={colors.yes}>{pct(y)} YES</span>
-        <span className={colors.no}>{pct(1 - y)} NO</span>
+      <div className={`display flex items-baseline justify-between gap-3 whitespace-nowrap ${size === "lg" ? (sides ? "text-[34px] sm:text-[38px]" : "text-[40px] sm:text-[52px]") : "text-2xl"}`}>
+        <span className={colors.yes}>{pct(y)} {sides ? "BACK" : "YES"}</span>
+        <span className={colors.no}>{pct(1 - y)} {sides ? "FADE" : "NO"}</span>
       </div>
       <div
         className={`mt-3 flex overflow-hidden rounded-full ${size === "lg" ? "h-2.5" : "h-1.5"}`}

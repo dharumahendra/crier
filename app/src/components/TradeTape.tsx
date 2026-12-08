@@ -7,15 +7,18 @@ import { useActiveWallet } from "@/wallet/WalletContext";
 import { useNow } from "./hooks";
 import { SideChip, WalletTag } from "./Social";
 import { Asterisk } from "./ui";
+import { SidePill, UpdatedAgo } from "./kit";
+import { shortAddr } from "./format";
 
 const amount = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: n >= 100 ? 0 : 2 })} mUSDC`;
 
 /** Recent trades, refreshed every 15 s; one market when `market` is given. */
 export function useTape(market?: string) {
-  const [data, setData] = useState<TapeDto | null>(null);
+  const [data, setData] = useState<(TapeDto & { fetchedAt: number; failed: boolean }) | null>(null);
   const load = useCallback(async () => {
     const r = await fetch(`/api/activity/recent${market ? `?market=${market}` : ""}`, { cache: "no-store" }).catch(() => null);
-    if (r?.ok) setData(await r.json());
+    if (r?.ok) setData({ ...(await r.json()), fetchedAt: Math.floor(Date.now() / 1000), failed: false });
+    else setData((d) => (d ? { ...d, failed: true } : d));
   }, [market]);
   useEffect(() => {
     void load();
@@ -67,22 +70,30 @@ export function TradeTape() {
   );
 }
 
-/** A2: newest trades on one call, under the trade panel. */
+/** A2: newest trades on one call, under the trade panel (page 02 v2: flat list, your rows tinted). */
 export function RecentTrades({ market }: { market: string }) {
   const tape = useTape(market);
   const now = useNow();
   const me = useActiveWallet().publicKey?.toBase58() ?? null;
   if (!tape || tape.items.length === 0) return null;
   return (
-    <section aria-label="Recent trades on this call" className="rounded-[28px] bg-paper-deep p-5 sm:p-6" data-testid="recent-trades">
-      <h2 className="kicker">Recent trades</h2>
-      <ul className="mt-3 divide-y divide-rule">
+    <section aria-label="Recent trades on this call" className="border-t-2 border-ink pt-4" data-testid="recent-trades">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-mono text-[12px] font-bold tracking-[0.14em] uppercase">Recent trades</h2>
+        <UpdatedAgo at={tape.fetchedAt} staleAfter={45} error={tape.failed} />
+      </div>
+      <ul className="mt-3 border-t border-rule">
         {tape.items.map((t) => (
-          <li key={t.signature + t.verb} className="flex items-center gap-2 py-2.5 text-[14px]">
-            <WalletTag address={t.trader} team={t.team} you={t.trader === me} />
-            <SideChip side={t.side} className="ml-auto" />
-            <span className="num w-24 text-right">{amount(t.usdc)}</span>
-            <span className="num w-10 text-right text-muted" suppressHydrationWarning>
+          <li
+            key={t.signature + t.verb}
+            className={`flex items-center gap-2 border-b border-rule px-2 py-3 text-[14px] ${t.trader === me ? "bg-accent/20" : ""}`}
+          >
+            <span className="font-mono">{t.team ? "Crier team" : shortAddr(t.trader)}</span>
+            {t.trader === me && <span className="rounded-full bg-ink px-1.5 font-mono text-[11px] text-paper">you</span>}
+            <SidePill side={t.side} className="ml-auto" />
+            {!/^(backed|faded)$/.test(t.verb) && <span className="text-[12px] text-muted">sold</span>}
+            <span className="num font-mono">{amount(t.usdc)}</span>
+            <span className="num w-9 text-right font-mono text-muted" suppressHydrationWarning>
               {tapeAge(t.blockTime, now)}
             </span>
           </li>

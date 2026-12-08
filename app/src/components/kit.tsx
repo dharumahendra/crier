@@ -23,6 +23,7 @@ export function ChipAmount({
   prefix = "",
   dark = false,
   className = "",
+  customLabel = "Custom amount",
 }: {
   options: number[];
   value: number | null;
@@ -34,6 +35,8 @@ export function ChipAmount({
   prefix?: string;
   dark?: boolean;
   className?: string;
+  /** Accessible name of the Custom input. */
+  customLabel?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
@@ -80,7 +83,7 @@ export function ChipAmount({
             <input
               ref={input}
               inputMode="decimal"
-              aria-label="Custom amount"
+              aria-label={customLabel}
               value={text}
               disabled={disabled}
               onChange={(e) => {

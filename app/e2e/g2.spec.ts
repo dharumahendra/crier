@@ -20,10 +20,12 @@ test("G2 caller stakes on their own call", async ({ page }, info) => {
   const box = page.getByTestId("stake-your-call");
   await expect(box).toBeVisible({ timeout: 30_000 });
   await expect(box).toContainText("Window closes in");
+  await box.getByRole("radio", { name: "Custom" }).click();
   await box.getByLabel("Stake (mUSDC)").fill("2");
   await page.getByTestId("stake-submit").click();
   await expect(page.getByTestId("stake-notice")).toContainText("Staked 2 mUSDC", { timeout: 120_000 });
-  await expect(page.getByTestId("call-stake")).toContainText("Staked 2 mUSDC · locked until settlement", { timeout: 30_000 });
+  await expect(page.getByTestId("call-stake")).toContainText("Staked 2 mUSDC on it", { timeout: 30_000 });
+  await expect(page.getByTestId("conviction")).toContainText("put 2 mUSDC on their own word");
   await expect(box).toContainText("Add to your stake");
 
   // A visitor (fresh burner) sees the stake but not the box.

@@ -4,6 +4,7 @@ import { getKv } from "@/lib/server/kv";
 import { checkSigned } from "@/lib/server/signed";
 import { addTake, ADMIN_WALLETS, findCall, findTake, hideTake, writerSide } from "@/lib/server/social";
 import { countReport } from "@/lib/server/reports";
+import { castVote } from "@/lib/server/votes";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,19 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const body = await req.json().catch(() => null);
   const kv = getKv();
+  if (body?.action === "vote-take") {
+    // Agree / Disagree: any signed wallet, once per take (stored by Crier, not on-chain).
+    const s = await checkSigned(kv, body, "vote-take", { perHour: 60 });
+    if (!s.ok) return NextResponse.json({ error: s.error }, { status: s.status });
+    const p = s.payload as { call?: unknown; id?: unknown; vote?: unknown };
+    if (typeof p?.call !== "string" || typeof p?.id !== "string" || (p.vote !== "agree" && p.vote !== "disagree"))
+      return NextResponse.json({ error: "Bad request." }, { status: 400 });
+    const take = await findTake(p.call, p.id);
+    if (!take) return NextResponse.json({ error: "Take not found." }, { status: 404 });
+    const vote = await castVote(kv, { call: p.call, id: p.id, wallet: s.wallet, author: take.wallet, vote: p.vote });
+    if (vote === "own") return NextResponse.json({ error: "You can't vote on your own take." }, { status: 400 });
+    return NextResponse.json({ ok: true, vote });
+  }
   if (body?.action === "hide-take") {
     const s = await checkSigned(kv, body, "hide-take");
     if (!s.ok) return NextResponse.json({ error: s.error }, { status: s.status });

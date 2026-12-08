@@ -1,34 +1,54 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import type { CallView, CallerRecord } from "@crier/core";
+import type { CallView, CallerRecord, Side } from "@crier/core";
 import { yesPrice } from "@crier/core";
 import { PriceChart } from "@/components/PriceChart";
-import { ShareBar } from "@/components/ShareBar";
+import { ShareBar, roomSplit } from "@/components/ShareBar";
 import { TradePanel } from "@/components/TradePanel";
-import { RecentTrades } from "@/components/TradeTape";
+import { RecentTrades, useTape } from "@/components/TradeTape";
 import { Takes, ThesisQuote, useSocial } from "@/components/Takes";
 import { useLivePrice, useNow, usePhoenix, useSnapshot } from "@/components/hooks";
 import { useMarket } from "@/components/useMarket";
 import { ago, deadline, etDeadline, hms, pct, record, shortAddr, usd } from "@/components/format";
-import { Star } from "@/components/ui";
+import { Icon, Star } from "@/components/ui";
+import { Accordion } from "@/components/kit";
 import { G2_ENABLED, HOUSE_CALLER } from "@/lib/env";
 import { BackYourCall, CallerStakeBadge, useCallerStake } from "@/components/CallerStake";
-import { StakeBadge, StakeYourCall, useStake } from "@/components/CallStake";
+import { useStake } from "@/components/CallStake";
+import { ConvictionCard, StakeBadge, StakeBox } from "@/components/Conviction";
+import { HoldHint } from "@/components/HoldHint";
 import { useActiveWallet } from "@/wallet/WalletContext";
 import { LadderStrip } from "@/components/LadderStrip";
 
-const cents = (p: number) => `${Math.round(p * 100)}¢`;
-
 function StatBox({ label, children, testId }: { label: string; children: React.ReactNode; testId?: string }) {
   return (
-    <div className="rounded-2xl border border-ink/20 p-4">
-      <p className="kicker">{label}</p>
-      <p className="num mt-2 text-[18px] font-medium sm:text-[20px]" data-testid={testId} suppressHydrationWarning>
+    <div className="rounded-2xl border border-ink/15 px-5 py-4">
+      <p className="text-[14px] text-ink-soft">{label}</p>
+      <p className="num mt-1.5 font-mono text-[20px] font-medium sm:text-[22px]" data-testid={testId} suppressHydrationWarning>
         {children}
       </p>
     </div>
   );
+}
+
+/** The caller's place on this week's season board (only when ranked). */
+function useSeasonRank(caller: string) {
+  const [rank, setRank] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/season")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s: { callers?: { caller: string }[] } | null) => {
+        const i = s?.callers?.findIndex((c) => c.caller === caller) ?? -1;
+        if (live) setRank(i >= 0 ? i + 1 : null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [caller]);
+  return rank;
 }
 
 /** Phone only: Back / Fade within thumb reach until the full trade panel is on screen. */
@@ -45,27 +65,20 @@ function MobileTradeBar({ odds }: { odds: number | null }) {
   const pick = (s: "yes" | "no") => window.dispatchEvent(new CustomEvent("crier:trade-side", { detail: s }));
   return (
     <>
-      <div aria-hidden className="h-40 lg:hidden" />
+      <div aria-hidden className="h-24 lg:hidden" />
       <div
-        className={`fixed inset-x-0 bottom-0 z-30 transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] lg:hidden ${
+        className={`fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] lg:hidden ${
           panelVisible ? "translate-y-full" : ""
         }`}
         aria-hidden={panelVisible}
       >
-        <div className="rounded-t-[26px] bg-ink px-5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] text-paper shadow-[0_-12px_40px_-12px_rgb(0_0_0/0.5)]">
-          <div className="mx-auto h-1 w-10 rounded-full bg-paper/30" />
-          <div className="display mt-3 flex items-baseline justify-between text-[28px]">
-            <span>{pct(odds)} YES</span>
-            <span className="text-fade">{pct(1 - odds)} NO</span>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" tabIndex={panelVisible ? -1 : 0} onClick={() => pick("yes")} className="press rounded-2xl bg-paper py-3.5 text-[16px] font-semibold text-ink">
-              Back · {cents(odds)}
-            </button>
-            <button type="button" tabIndex={panelVisible ? -1 : 0} onClick={() => pick("no")} className="press rounded-2xl bg-fade py-3.5 text-[16px] font-semibold text-ink">
-              Fade · {cents(1 - odds)}
-            </button>
-          </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" tabIndex={panelVisible ? -1 : 0} onClick={() => pick("yes")} className="press flex h-14 items-center justify-center gap-2 rounded-full bg-accent text-[17px] font-semibold text-ink">
+            <Icon name="arrowUp" className="h-5 w-5" /> Back {pct(odds)}
+          </button>
+          <button type="button" tabIndex={panelVisible ? -1 : 0} onClick={() => pick("no")} className="press flex h-14 items-center justify-center gap-2 rounded-full bg-fade text-[17px] font-semibold text-ink">
+            <Icon name="arrowDown" className="h-5 w-5" /> Fade {pct(1 - odds)}
+          </button>
         </div>
       </div>
     </>
@@ -89,8 +102,11 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
   const wallet = useActiveWallet();
   const isCaller = wallet.publicKey?.toBase58() === call.caller;
   const { stake, reload: reloadStake } = useCallerStake(call, isCaller ? 10_000 : 30_000);
-  const [preset, setPreset] = useState<{ side: "yes"; amount: number; at: number } | undefined>();
+  const [preset, setPreset] = useState<{ side: Side; amount: number; at: number } | undefined>();
   const { stake: locked, reload: reloadLocked } = useStake(call.address, G2_ENABLED ? (isCaller ? 10_000 : 30_000) : 0);
+  const rank = useSeasonRank(call.caller);
+  const tape = useTape(call.market);
+  const split = useMemo(() => (tape ? roomSplit(tape.items) : null), [tape]);
 
   const status =
     phase === "live"
@@ -103,11 +119,15 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
 
   const winningNow = live ? (call.direction === "above" ? live.price > call.target : live.price < call.target) : null;
   const diff = live ? ((live.price - call.target) / call.target) * 100 : 0;
+  const pick = (side: Side, amount: number) => {
+    setPreset({ side, amount, at: Date.now() });
+    document.getElementById("trade")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   return (
     <>
       <div className="wrap pt-6 pb-16 md:pt-10">
-        <nav aria-label="Breadcrumb" className="kicker flex flex-wrap items-center gap-3">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-3 font-mono text-[13px] tracking-[0.06em] text-ink-soft">
           <Link href="/#live" className="hover:text-ink">
             ← Live calls
           </Link>
@@ -117,42 +137,53 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
           <span>{shortAddr(call.address)}</span>
         </nav>
 
-        <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_470px]">
-          <header className="lg:col-start-1 lg:row-start-1">
-            <p className="flex flex-wrap items-center gap-3 font-mono text-[13px] tracking-wide uppercase">
-              <span className="flex items-center gap-2 font-bold">
-                {phase === "live" ? <span className="live-dot" aria-hidden /> : <Star className="h-3.5 w-3.5 text-accent" />}
-                {status}
-              </span>
-              <span className="text-muted">/</span>
-              <span className="text-muted">{call.asset}/USD</span>
-              <span className="text-muted">/</span>
-              <span className="text-muted">{call.direction}</span>
-            </p>
-            <h1 className="display mt-4 text-[48px] sm:text-[76px] xl:text-[96px]" data-testid="call-headline">
-              {call.headline} <span suppressHydrationWarning>by {etDeadline(call.endTs)}</span>
-            </h1>
-            <p className="mt-5 max-w-2xl text-[16px] text-ink-soft sm:text-[18px]">
-              Called by{" "}
-              <Link href={`/u/${call.caller}`} className="font-semibold text-ink underline-offset-4 hover:underline">
-                {name}
-              </Link>
-              {caller && caller.callsWon + caller.callsLost > 0 && <span className="text-muted"> ({record(caller.callsWon, caller.callsLost)})</span>} when{" "}
-              {call.asset} was {usd(call.createdPrice)}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <CallerStakeBadge stake={stake} />
-              {G2_ENABLED && <StakeBadge call={call} stake={locked} />}
-            </div>
-            <ThesisQuote thesis={social.data?.thesis ?? null} callerName={name} />
-            <LadderStrip call={call} calls={data?.calls ?? []} />
-          </header>
+        <div className="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 xl:grid-cols-[minmax(0,1fr)_420px]">
+          <div className="min-w-0">
+            <header>
+              <p className="flex flex-wrap items-center gap-3 font-mono text-[13px] tracking-[0.12em] uppercase">
+                <span className="flex items-center gap-2 font-bold">
+                  {phase === "live" ? <span className="live-dot" aria-hidden /> : <Star className="h-3.5 w-3.5 text-accent" />}
+                  {status}
+                </span>
+                <span className="text-muted">/</span>
+                <span className="text-muted">{call.asset}/USD</span>
+                <span className="text-muted">/</span>
+                <span className="text-muted">{call.direction}</span>
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {rank !== null && (
+                  <Link
+                    href="/season"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 font-mono text-[12px] font-bold tracking-[0.08em] text-paper uppercase"
+                    data-testid="season-rank"
+                  >
+                    <Icon name="trophy" className="h-3.5 w-3.5" />
+                    <span className="sm:hidden">#{rank}</span>
+                    <span className="hidden sm:inline">Caller #{rank} this season</span>
+                  </Link>
+                )}
+                {G2_ENABLED && <StakeBadge call={call} stake={locked} now={now} />}
+                <CallerStakeBadge stake={stake} />
+              </div>
+              <h1 className="display mt-4 text-[40px] sm:text-[64px] xl:text-[76px]" data-testid="call-headline">
+                {call.headline} <span suppressHydrationWarning>by {etDeadline(call.endTs)}</span>
+              </h1>
+              <p className="mt-4 max-w-2xl text-[16px] text-ink-soft sm:text-[18px]">
+                Called by{" "}
+                <Link href={`/u/${call.caller}`} className="font-semibold text-ink underline-offset-4 hover:underline">
+                  {name}
+                </Link>
+                {caller && caller.callsWon + caller.callsLost > 0 && <span className="text-muted"> ({record(caller.callsWon, caller.callsLost)})</span>} when{" "}
+                {call.asset} was {usd(call.createdPrice)}
+              </p>
+              <ThesisQuote thesis={social.data?.thesis ?? null} hash={call.thesisHash} />
+              <LadderStrip call={call} calls={data?.calls ?? []} />
+            </header>
 
-          <div className="space-y-4 lg:col-start-1 lg:row-start-2">
-            <section aria-label="Price" className="rounded-[28px] bg-ink p-5 text-paper sm:p-8">
+            <section aria-label="Price" className="mt-8 rounded-[28px] bg-ink p-6 text-paper sm:p-8">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <p className="display text-[44px] sm:text-[64px]" data-testid="live-price">
+                  <p className="display text-[40px] sm:text-[56px]" data-testid="live-price">
                     {live ? usd(live.price) : "—"}
                   </p>
                   <p className="mt-1 font-mono text-[12px] text-paper/55" suppressHydrationWarning>
@@ -167,18 +198,24 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
                 )}
               </div>
               <div className="mt-6">
-                {call.asset && (
-                  <PriceChart
-                    asset={call.asset}
-                    target={call.target}
-                    history={history}
-                    settled={call.phase === "resolved" ? call.resolvedPrice : null}
-                  />
-                )}
+                {call.asset && <PriceChart asset={call.asset} target={call.target} history={history} settled={call.phase === "resolved" ? call.resolvedPrice : null} />}
               </div>
             </section>
 
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {G2_ENABLED && (
+              <div className="mt-6">
+                <ConvictionCard
+                  call={call}
+                  stake={locked}
+                  now={now}
+                  name={name}
+                  holding={stake && stake.side !== "none" ? stake.holding : null}
+                  copyHref={`/u/${call.caller}#copy`}
+                />
+              </div>
+            )}
+
+            <div className="mt-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
               <StatBox label="Time left" testId="time-left">
                 {phase === "live" ? hms(call.endTs, now) : "Ended"}
               </StatBox>
@@ -194,12 +231,9 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
             </div>
           </div>
 
-          <aside className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
-            <div className="space-y-4 lg:sticky lg:top-28">
-              {isCaller && phase === "live" && stake?.side === "none" && (
-                <BackYourCall onBack={() => setPreset({ side: "yes", amount: 10, at: Date.now() })} />
-              )}
-              {G2_ENABLED && isCaller && <StakeYourCall call={call} now={now} stake={locked} onDone={() => void reloadLocked()} />}
+          <aside className="min-w-0">
+            <div className="relative z-30 space-y-4 lg:sticky lg:top-[120px]">
+              {G2_ENABLED && isCaller && <StakeBox call={call} now={now} stake={locked} onDone={() => void reloadLocked()} />}
               <TradePanel
                 call={shown}
                 now={now}
@@ -210,28 +244,30 @@ export function CallClient({ initial, url }: { initial: CallView; url: string })
                   void reloadStake();
                 }}
               />
+              <HoldHint call={shown} now={now} onPick={pick} />
+              {isCaller && phase === "live" && stake?.side === "none" && <BackYourCall onBack={() => pick("yes", 10)} />}
+              <RecentTrades market={call.market} />
             </div>
           </aside>
+        </div>
 
-          <div className="space-y-6 lg:col-start-1 lg:row-start-3">
-            <RecentTrades market={call.market} />
-            <ShareBar call={call} url={url} />
+        <div className="mt-16 grid gap-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-14">
+          <div className="order-2 lg:order-1">
+            <div className="lg:sticky lg:top-[120px]">
+              <ShareBar call={call} url={url} split={split} />
+            </div>
+          </div>
+          <div id="takes" className="order-1 min-w-0 scroll-mt-32 lg:order-2">
             <Takes call={call} social={social.data} onPosted={social.reload} />
-            <details className="group max-w-3xl border-t border-ink/20 pt-4">
-              <summary className="flex cursor-pointer items-center justify-between text-[17px] font-semibold">
-                How this call settles
-                <span aria-hidden className="text-2xl transition-transform group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <p className="mt-3 leading-relaxed text-ink-soft">
-                After <span suppressHydrationWarning>{deadline(call.endTs)}</span>, anyone can settle it. The Crier program reads the Pyth{" "}
-                {call.asset}/USD price account on Solana, takes the first price published in the window after the deadline, and
-                resolves the pm-AMM market. If the price is {call.direction} {usd(call.target)}, Back pays 1 mUSDC per YES token;
-                otherwise Fade pays 1 mUSDC per NO token (a tie counts as NO). The Phoenix mark is shown for context only. The
-                caller earns 1% of trading volume, minus 20% to the Crier treasury.
+            <Accordion title="How this call settles" className="mt-10">
+              <p className="leading-relaxed text-ink-soft">
+                After <span suppressHydrationWarning>{deadline(call.endTs)}</span>, the keeper settles it from the first Pyth {call.asset}/USD price
+                published at or after the deadline. The Crier program checks that proof on-chain, so exactly one price qualifies and nobody
+                picks it. If that price is {call.direction} {usd(call.target)}, Back pays 1 mUSDC per YES token; otherwise Fade pays 1 mUSDC
+                per NO token (a tie counts as NO). The Phoenix mark is shown for context only. The caller earns 1% of trading volume, minus 20%
+                to the Crier treasury.
               </p>
-            </details>
+            </Accordion>
           </div>
         </div>
       </div>
