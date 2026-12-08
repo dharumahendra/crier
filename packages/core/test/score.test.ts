@@ -24,6 +24,7 @@ function call(p: Partial<CallView>): CallView {
     adminResolved: false,
     yesPrice: null,
     thesisHash: "",
+    exactOnly: false,
     ...p,
   };
 }

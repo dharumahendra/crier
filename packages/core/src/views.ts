@@ -24,6 +24,8 @@ export interface CallView {
   /** Current YES probability while the market trades; null once closed. */
   yesPrice: number | null;
   thesisHash: string;
+  /** B8: config.exact_only; only the keeper's exact first-price proof settles it. */
+  exactOnly: boolean;
 }
 
 export function formatUsd(n: number): string {
@@ -41,6 +43,7 @@ export function toCallView(
   market: MarketState | null,
   now: number,
   voidAfter: number,
+  exactOnly = false,
 ): CallView {
   const phase = callPhase(call, now, voidAfter);
   const trading = phase === "live" && market && !market.resolved;
@@ -63,6 +66,7 @@ export function toCallView(
     adminResolved: call.adminResolved,
     yesPrice: trading ? yesPrice(market, now) : null,
     thesisHash: call.thesisHash,
+    exactOnly,
   };
 }
 

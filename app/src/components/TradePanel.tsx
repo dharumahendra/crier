@@ -465,17 +465,27 @@ export function TradePanel({
           <p className="num mt-3 text-[44px] leading-none font-bold sm:text-[56px]">{sinceExpiry(call.endTs, now)}</p>
           <p className="text-[13px] opacity-70">since expiry</p>
           <p className="display mt-4 text-[34px]">Waiting for price</p>
-          <p className="mt-2 text-[15px] leading-snug opacity-85">
-            The keeper settles from the first Pyth {call.asset}/USD price published within{" "}
-            {call.asset ? FEEDS[call.asset].maxPublishDelay : 75} s after expiry. Anyone can do it.
-          </p>
-          <button type="button" data-testid="resolve" disabled={!ready || !!busy} onClick={resolve} className={`${big} mt-5 bg-ink text-paper hover:bg-char`}>
-            {busy === "resolve" ? "Settling…" : (
-              <>
-                Resolve now <ArrowRight className="h-5 w-5" />
-              </>
-            )}
-          </button>
+          {call.exactOnly ? (
+            <p className="mt-2 text-[15px] leading-snug opacity-85" data-testid="exact-settle">
+              The keeper settles from the first Pyth {call.asset}/USD price at or after expiry. The program checks that the
+              price before it came earlier than expiry, so exactly one price qualifies and nobody picks it. Usually within a
+              minute.
+            </p>
+          ) : (
+            <>
+              <p className="mt-2 text-[15px] leading-snug opacity-85">
+                The keeper settles from the first Pyth {call.asset}/USD price published within{" "}
+                {call.asset ? FEEDS[call.asset].maxPublishDelay : 75} s after expiry. Anyone can do it.
+              </p>
+              <button type="button" data-testid="resolve" disabled={!ready || !!busy} onClick={resolve} className={`${big} mt-5 bg-ink text-paper hover:bg-char`}>
+                {busy === "resolve" ? "Settling…" : (
+                  <>
+                    Resolve now <ArrowRight className="h-5 w-5" />
+                  </>
+                )}
+              </button>
+            </>
+          )}
         </div>
       )}
 

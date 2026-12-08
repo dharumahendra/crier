@@ -59,7 +59,7 @@ export async function fetchCallView(
     connection.getAccountInfo(callerProfilePda(call.caller)),
   ]);
   return {
-    call: toCallView(address.toBase58(), call, marketInfo ? decodeMarket(marketInfo.data) : null, now, config.voidAfter),
+    call: toCallView(address.toBase58(), call, marketInfo ? decodeMarket(marketInfo.data) : null, now, config.voidAfter, config.exactOnly),
     caller: profileInfo ? toCallerRecord(decodeCallerProfile(profileInfo.data)) : null,
   };
 }
@@ -100,7 +100,7 @@ export async function fetchSnapshot(connection: Connection, now = Math.floor(Dat
   });
 
   const views = [...calls.entries()].map(([addr, c]) =>
-    toCallView(addr, c, markets.get(c.pmMarket.toBase58()) ?? null, now, config.voidAfter),
+    toCallView(addr, c, markets.get(c.pmMarket.toBase58()) ?? null, now, config.voidAfter, config.exactOnly),
   );
   return { now, calls: views, callers, raw: { calls, markets } };
 }
