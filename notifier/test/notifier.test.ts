@@ -87,4 +87,11 @@ describe("handleCommand", () => {
     expect(await kv.smembers(K.linked)).toEqual([]);
     expect(await kv.getStr(K.chatOf(wallet))).toBeNull();
   });
+
+  it("puts a chat on the mainnet waitlist from the Mainnet popup deep link", async () => {
+    const kv = new MemoryKv();
+    expect(await handleCommand(kv, "c9", "/start mainnet")).toContain("mainnet opens");
+    expect(await kv.smembers(K.mainnetWaitlist)).toEqual(["c9"]);
+    expect(await handleCommand(kv, "c9", "/start mainnet")).toContain("already on the list");
+  });
 });

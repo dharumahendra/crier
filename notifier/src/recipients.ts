@@ -10,6 +10,8 @@ export const K = {
   walletOf: (chat: string) => `tg:chat:${chat}`,
   linked: "tg:wallets",
   linkCode: (code: string) => `tglink:${code}`,
+  /** Chats that asked to hear when mainnet opens (Mainnet popup, `/start mainnet`). */
+  mainnetWaitlist: "tg:mainnet-waitlist",
   sent: (type: string, call: string, wallet: string) => `tgsent:${type}:${call}:${wallet}`,
 };
 

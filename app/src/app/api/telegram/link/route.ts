@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   } catch {
     /* no wallet: just report availability */
   }
-  return NextResponse.json({ enabled: !!BOT, linked }, { headers: { "cache-control": "no-store" } });
+  return NextResponse.json({ enabled: !!BOT, linked, bot: BOT || null },{ headers: { "cache-control": "no-store" } });
 }
 
 /** Signed "tg-link" {}: a one-time code (10 min) the bot trades for this wallet on /start. */

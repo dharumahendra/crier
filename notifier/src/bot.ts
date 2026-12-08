@@ -28,6 +28,12 @@ export async function handleCommand(kv: KvStore, chat: string, text: string): Pr
 
   if (cmd === "/start") {
     if (!arg) return wallet ? `Linked to ${short(wallet)}.\n\n${HELP}` : HELP;
+    if (arg === "mainnet") {
+      const added = await kv.sadd(K.mainnetWaitlist, chat);
+      return added
+        ? "Got it. You'll get one message here when Crier mainnet opens. Until then everything runs on devnet with test mUSDC."
+        : "You're already on the list. One message when mainnet opens, nothing else.";
+    }
     const linked = await kv.getStr(K.linkCode(arg));
     if (!linked) return "That link has expired. Open your portfolio and tap Notify me on Telegram again.";
     await kv.del(K.linkCode(arg));

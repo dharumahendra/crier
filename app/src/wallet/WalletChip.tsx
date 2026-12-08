@@ -6,75 +6,220 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { useActiveWallet } from "./WalletContext";
 import { WalletOptions } from "./WalletOptions";
 import { walletIcon } from "./icons";
-import { Bolt, Close } from "@/components/ui";
+import { Bolt, Check, Close, Icon, Star } from "@/components/ui";
 import { NetworkSwitch } from "@/components/NetworkSwitch";
 import { usePortfolio } from "@/components/usePortfolio";
+import { Identicon } from "@/components/Identicon";
+import { explorerAddress } from "@/lib/env";
 
 export const shortAddr = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const fmt = (n: number, d = 2) => n.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d });
 
-/** The wallet pill in the nav; opens the connect sheet (also opened from the trade panel). */
-export function WalletChip({ landing = false, dark = false }: { tone?: string; landing?: boolean; dark?: boolean }) {
+/**
+ * The wallet chip in the nav (design C3-B): Connect wallet → Setting up → balance,
+ * with an ok dot on the avatar when something can be claimed. A ready wallet
+ * opens the dark wallet menu; otherwise the connect sheet (also opened from the
+ * trade panel through `crier:open-wallet`).
+ */
+export function WalletChip({ dark = false, compact = false }: { dark?: boolean; compact?: boolean }) {
   const w = useActiveWallet();
   const adapter = useWallet();
-  const [open, setOpen] = useState(false);
-  const claimable = usePortfolio(60_000).totals?.claimable ?? 0;
+  const [sheet, setSheet] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const claimable = usePortfolio(30_000).totals?.claimable ?? 0;
+  const box = useRef<HTMLDivElement>(null);
+  const chip = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const show = () => setOpen(true);
+    const show = () => {
+      setMenu(false);
+      setSheet(true);
+    };
     window.addEventListener("crier:open-wallet", show);
     return () => window.removeEventListener("crier:open-wallet", show);
   }, []);
+  useEffect(() => {
+    if (!menu) return;
+    const out = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setMenu(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenu(false);
+      chip.current?.focus();
+    };
+    window.addEventListener("pointerdown", out);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("pointerdown", out);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
 
-  const label =
-    w.signer.kind === "pending" ? (
+  const address = w.publicKey?.toBase58() ?? null;
+  const pending = w.signer.kind === "pending";
+  const settingUp = !pending && !!address && (w.status === "loading" || w.status === "funding") && !w.balances;
+  const ready = !pending && !!address && !!w.balances;
+  const border = dark ? "border-paper/35 text-paper hover:bg-paper/10" : "border-ink/20 text-ink hover:bg-ink/5";
+
+  let body: React.ReactNode;
+  let cls = `press flex h-11 items-center gap-2 whitespace-nowrap rounded-full border text-[15px] ${border}`;
+  if (pending) {
+    body = (
       <>
         {adapter.wallet && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={walletIcon(adapter.wallet.adapter.name, adapter.wallet.adapter.icon)} alt="" className="h-5 w-5 rounded-[5px]" />
         )}
-        <span className="font-medium" data-testid="wallet-pending">
-          {w.signer.connecting ? "Connecting…" : "Not connected"}
+        <span className={`font-medium ${compact ? "sr-only" : ""}`} data-testid="wallet-pending">
+          {w.signer.kind === "pending" && w.signer.connecting ? "Connecting…" : "Not connected"}
         </span>
       </>
-    ) : w.status === "funding" ? (
-      "Getting test funds…"
-    ) : w.status === "loading" || !w.publicKey ? (
-      "Connect wallet"
-    ) : null;
-  const tone = dark
-    ? "border-paper/35 text-paper hover:bg-paper/10"
-    : landing
-      ? "border-ink/25 text-ink hover:bg-ink/5 md:border-paper/35 md:text-paper md:hover:bg-paper/10"
-      : "border-ink/25 text-ink hover:bg-ink/5";
+    );
+    cls += compact ? " w-11 justify-center" : " px-4";
+  } else if (settingUp) {
+    body = (
+      <>
+        <Icon name="spinner" className="h-4 w-4" strokeWidth={2} />
+        <span className={compact ? "sr-only" : ""}>{w.status === "funding" ? "Getting test funds…" : "Setting up wallet…"}</span>
+      </>
+    );
+    cls = `flex h-11 items-center gap-2 whitespace-nowrap rounded-full text-[15px] ${dark ? "bg-white/10 text-paper/70" : "bg-paper-deep text-ink-soft"} ${compact ? "w-11 justify-center" : "px-4"}`;
+  } else if (ready && address) {
+    body = (
+      <>
+        <span className="relative">
+          <Identicon address={address} className={compact ? "h-9 w-9" : "h-8 w-8"} />
+          {claimable > 0 && (
+            <Star
+              spikes={10}
+              className="pop-in absolute -top-1 -right-1 h-3 w-3 text-ok"
+              role="img"
+              aria-hidden={false}
+              aria-label={`${claimable} to claim`}
+              data-testid="claimable-dot"
+            />
+          )}
+        </span>
+        <span className={`num font-medium ${compact ? "sr-only" : ""}`} data-testid="wallet-usdc">
+          {fmt(w.balances!.usdc, 0)} mUSDC
+        </span>
+        {!compact && <Icon name="chevronDown" className="chev h-4 w-4 opacity-70" strokeWidth={2} />}
+      </>
+    );
+    cls += compact ? " h-12 w-12 justify-center border-2 p-0" : " py-1 pr-4 pl-1.5";
+  } else {
+    body = (
+      <>
+        <Icon name="wallet" className="h-5 w-5" />
+        <span className={compact ? "sr-only" : ""}>Connect wallet</span>
+      </>
+    );
+    cls += compact ? " w-11 justify-center" : " border-current px-4 font-medium";
+  }
 
   return (
-    <>
+    <div ref={box} className="relative">
       <button
+        ref={chip}
         type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
+        onClick={() => (ready ? setMenu((m) => !m) : setSheet(true))}
+        aria-haspopup={ready ? "menu" : "dialog"}
+        aria-expanded={ready ? menu : sheet}
         data-testid="wallet-chip"
-        className={`press flex h-10 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-[14px] md:h-11 md:px-5 md:text-[15px] ${tone}`}
+        className={cls}
       >
-        {label ?? (
-          <>
-            {w.kind === "burner" ? (
-              <Bolt className="h-4 w-4 text-accent" />
-            ) : adapter.wallet ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={walletIcon(adapter.wallet.adapter.name, adapter.wallet.adapter.icon)} alt="" className="h-5 w-5 rounded-[5px]" />
-            ) : null}
-            <span className="num font-medium" data-testid="wallet-usdc">
-              {w.balances ? `${fmt(w.balances.usdc, 0)} mUSDC` : "–"}
-            </span>
-            {claimable > 0 && <span className="h-2 w-2 rounded-full bg-ok" aria-label={`${claimable} to claim`} data-testid="claimable-dot" />}
-          </>
-        )}
+        {body}
       </button>
-      {open && <WalletSheet onClose={() => setOpen(false)} claimable={claimable} />}
-    </>
+      {menu && address && (
+        <WalletMenu
+          address={address}
+          claimable={claimable}
+          onClose={() => setMenu(false)}
+          onSwitch={() => {
+            setMenu(false);
+            if (w.kind === "connected") w.switchToInstant();
+            else setSheet(true);
+          }}
+        />
+      )}
+      {sheet && <WalletSheet onClose={() => setSheet(false)} claimable={claimable} />}
+    </div>
+  );
+}
+
+/** C3-C: the dark wallet menu (z:60), anchored to the chip. */
+function WalletMenu({ address, claimable, onClose, onSwitch }: { address: string; claimable: number; onClose: () => void; onSwitch: () => void }) {
+  const w = useActiveWallet();
+  const [copied, setCopied] = useState(false);
+  const funding = w.status === "funding";
+  const item = "flex min-h-11 w-full items-center gap-3 px-5 py-2.5 text-left text-[16px] hover:bg-white/8";
+  return (
+    <div
+      role="menu"
+      aria-label="Wallet"
+      data-testid="wallet-dropdown"
+      className="menu-in absolute top-full right-0 z-[60] mt-3 w-[340px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl bg-ink text-paper shadow-[8px_8px_0_0_var(--color-accent)]"
+    >
+      <div className="px-5 pt-5">
+        <div className="flex items-center gap-3">
+          <Identicon address={address} tone="accent" className="h-9 w-9" />
+          <span className="num text-[15px]" data-testid="wallet-address">
+            {shortAddr(address)}
+          </span>
+          <span className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={copied ? "Address copied" : "Copy address"}
+              onClick={async () => {
+                await navigator.clipboard.writeText(address).catch(() => {});
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+              className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10"
+            >
+              {copied ? <Check className="h-4 w-4 text-ok" /> : <Icon name="copy" className="h-4 w-4" />}
+            </button>
+            <a
+              href={explorerAddress(address)}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="View wallet on Solana Explorer (devnet)"
+              className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10"
+            >
+              <Icon name="external" className="h-4 w-4" />
+            </a>
+          </span>
+        </div>
+        <p className="mt-4 font-mono text-[11px] tracking-[0.14em] text-paper/55 uppercase">Balance</p>
+        <p className="display mt-1 text-[34px]" suppressHydrationWarning>
+          {w.balances ? fmt(w.balances.usdc) : "–"} mUSDC
+        </p>
+        <button
+          type="button"
+          data-testid="get-test-funds"
+          disabled={funding}
+          onClick={() => void w.topUp()}
+          className="press mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-accent text-[16px] font-semibold text-ink hover:bg-accent-deep disabled:opacity-60"
+        >
+          <Icon name="drop" className="h-4 w-4" /> {funding ? "Sending test funds…" : "Get test funds"}
+        </button>
+      </div>
+      <div className="mt-5 border-t border-white/12 py-2">
+        <Link href="/me" onClick={onClose} role="menuitem" className={item} data-testid="portfolio-link">
+          <Icon name="briefcase" className="h-5 w-5" />
+          Portfolio{claimable > 0 ? ` · ${claimable} to claim` : ""}
+          {claimable > 0 && <span className="pop-in ml-auto h-2 w-2 rounded-full bg-ok" aria-hidden />}
+        </Link>
+        <Link href={`/u/${address}`} onClick={onClose} role="menuitem" className={item}>
+          <Icon name="user" className="h-5 w-5" /> My caller profile
+        </Link>
+        <Link href="/me#telegram" onClick={onClose} role="menuitem" className={item}>
+          <Icon name="send" className="h-5 w-5" /> Telegram alerts
+        </Link>
+        <button type="button" role="menuitem" onClick={onSwitch} className={`${item} text-accent`}>
+          <Icon name="logout" className="h-5 w-5" /> {w.kind === "connected" ? "Disconnect" : "Switch wallet"}
+        </button>
+      </div>
+    </div>
   );
 }
 

@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { WalletChip } from "@/wallet/WalletChip";
 import { useActiveWallet } from "@/wallet/WalletContext";
-import { ArrowRight, ArrowUpRight, Close, Logo, Star } from "./ui";
+import { ArrowUpRight, Close, Logo, Star } from "./ui";
 import { useLivePrice, useNow } from "./hooks";
 import { usd } from "./format";
 import { NetworkSwitch } from "./NetworkSwitch";
+import { usePortfolio } from "./usePortfolio";
 
 const LINKS = [
   { href: "/#live", label: "Live calls" },
@@ -21,50 +22,84 @@ function FundsLink() {
   const w = useActiveWallet();
   const funding = w.status === "funding";
   return (
-    <button
-      type="button"
-      disabled={funding || !w.publicKey}
-      onClick={() => void w.topUp()}
-      className="hidden whitespace-nowrap text-accent hover:underline disabled:opacity-60 sm:inline"
-    >
-      {funding ? "Sending test funds…" : "Get 1,000 test mUSDC →"}
+    <button type="button" disabled={funding || !w.publicKey} onClick={() => void w.topUp()} className="shrink-0 whitespace-nowrap text-accent hover:underline disabled:opacity-60">
+      {funding ? (
+        "Sending test funds…"
+      ) : (
+        <>
+          <span className="hidden sm:inline">Get 1,000 test mUSDC →</span>
+          <span className="sm:hidden">Get mUSDC →</span>
+        </>
+      )}
     </button>
   );
 }
 
-/** Devnet banner and nav, both pinned to the top; the nav blurs once the page moves. */
+function MakeCallButton({ className = "", full = false }: { className?: string; full?: boolean }) {
+  return (
+    <Link
+      href="/new"
+      className={`press group items-center justify-between gap-3 rounded-full bg-accent py-1.5 pr-1.5 pl-5 text-[17px] font-semibold text-ink hover:bg-accent-deep ${full ? "flex h-14 w-full text-[19px]" : "flex h-12"} ${className}`}
+    >
+      Make a call
+      <span className={`grid place-items-center rounded-full bg-ink text-paper transition-transform duration-500 group-hover:rotate-45 ${full ? "h-11 w-11" : "h-9 w-9"}`}>
+        <ArrowUpRight className="h-4 w-4" />
+      </span>
+    </Link>
+  );
+}
+
+const isActive = (path: string, href: string) => !href.startsWith("/#") && path.startsWith(href);
+
+/**
+ * Devnet banner (z:50, always) and the nav bar (z:40), pinned to the top. The bar
+ * tightens (padding 18→12) and gains its bottom border once the page scrolls past
+ * 80px. Below 1024px the links move into a full-screen menu (z:70).
+ */
 export function SiteChrome() {
   const path = usePathname();
-  const landing = path === "/";
-  // The landing hero and the stats page are dark at every width.
-  const dark = path.startsWith("/stats") || path === "/";
+  // The stats page is dark at every width.
+  const dark = path.startsWith("/stats");
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false);
+  const claimable = usePortfolio(30_000).totals?.claimable ?? 0;
 
   useEffect(() => {
-    const on = () => {
-      setScrolled(window.scrollY > 24);
-    };
+    const on = () => setScrolled(window.scrollY > 80);
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
   useEffect(() => setMenu(false), [path]);
+  // The open menu locks the page behind it.
+  useEffect(() => {
+    if (!menu) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    window.addEventListener("keydown", esc);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
 
-  const tone = dark ? "bg-ink text-paper border-white/15" : "bg-paper text-ink border-rule";
-  const blur = scrolled ? (dark ? "bg-ink/85 backdrop-blur-md" : "bg-paper/85 backdrop-blur-md") : "";
+  const tone = dark ? "bg-ink text-paper" : "bg-paper text-ink";
+  const edge = scrolled ? (dark ? "border-white/15" : "border-rule") : "border-transparent";
 
   return (
-    <div className="pointer-events-none sticky top-0 z-50">
+    <>
       <div
         role="note"
         data-testid="devnet-banner"
-        className="pointer-events-auto relative z-10 bg-ink font-mono text-[11px] text-paper sm:text-xs"
+        className="sticky top-0 z-50 bg-ink font-mono text-[12px] tracking-[0.04em] text-paper sm:text-[13px]"
       >
         <div className="wrap flex h-8 items-center justify-between gap-4">
-          <span className="flex items-center gap-2 truncate">
-            <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-paper" />
-            <span className="uppercase sm:hidden">devnet · test mUSDC only</span>
+          <span className="flex min-w-0 items-center gap-2 truncate">
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-paper" />
+            <span className="sm:hidden">
+              <span className="uppercase">devnet</span> · not real money
+            </span>
             <span className="hidden sm:inline">
               <span className="uppercase">devnet only</span> — mUSDC has no real value. Not financial advice.
             </span>
@@ -72,64 +107,98 @@ export function SiteChrome() {
           <FundsLink />
         </div>
       </div>
-      <header
-        className={`pointer-events-auto relative border-b transition-colors ${tone} ${blur}`}
-      >
-        <div className="wrap flex h-16 items-center justify-between gap-4 md:h-[72px]">
-          <Link href="/" aria-label="Crier home" className="shrink-0">
-            <Logo />
-          </Link>
-          <nav aria-label="Main" className="hidden items-center gap-8 text-[15px] lg:flex">
-            {LINKS.map((l) => (
-              <Link key={l.href} href={l.href} className="opacity-90 hover:opacity-100 hover:underline hover:underline-offset-4">
-                {l.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="flex items-center gap-2">
-            <NetworkSwitch className="hidden xl:block" />
-            <WalletChip tone={dark || landing ? "auto-dark" : "light"} landing={landing} dark={dark} />
-            <Link
-              href="/new"
-              className="press group hidden items-center gap-2 rounded-full bg-accent py-1.5 pr-1.5 pl-4 text-[15px] font-medium text-ink hover:bg-accent-deep sm:flex"
-            >
-              Make a call
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-ink text-paper transition-transform group-hover:rotate-45">
-                <ArrowUpRight className="h-4 w-4" />
-              </span>
+      <header className={`sticky top-8 z-40 border-b transition-[border-color,background-color] duration-200 ${tone} ${edge}`}>
+        <div className={`wrap flex items-center justify-between gap-4 transition-[padding] duration-200 ${scrolled ? "py-2 lg:py-3" : "py-3 lg:py-[18px]"}`}>
+          <div className="flex items-center gap-12 xl:gap-16">
+            <Link href="/" aria-label="Crier home" className="shrink-0">
+              <Logo />
             </Link>
+            <nav aria-label="Main" className="hidden items-center gap-9 text-[16px] lg:flex">
+              {LINKS.map((l) => (
+                <Link key={l.href} href={l.href} aria-current={isActive(path, l.href) ? "page" : undefined} className="nav-link">
+                  {l.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <NetworkSwitch className="hidden lg:block" />
+            <span className="hidden lg:block">
+              <WalletChip dark={dark} />
+            </span>
+            <span className="lg:hidden">
+              <WalletChip dark={dark} compact />
+            </span>
+            <MakeCallButton className="hidden lg:flex" />
             <button
               type="button"
-              aria-label={menu ? "Close menu" : "Open menu"}
+              aria-label="Open menu"
               aria-expanded={menu}
-              onClick={() => setMenu((m) => !m)}
-              className="grid h-10 w-10 place-items-center rounded-full border border-current/30 lg:hidden"
+              onClick={() => setMenu(true)}
+              className={`grid h-12 w-12 place-items-center rounded-full lg:hidden ${dark ? "bg-paper text-ink" : "bg-ink text-paper"}`}
             >
-              {menu ? (
-                <Close className="h-5 w-5" />
-              ) : (
-                <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
-                  <path d="M4 8h16M4 16h16" />
-                </svg>
-              )}
+              <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+                <path d="M5 7h14M5 12h14M5 17h14" />
+              </svg>
             </button>
           </div>
         </div>
-        {menu && (
-          <nav aria-label="Menu" className="drop-in border-t border-current/15 lg:hidden">
-            <ul className="wrap flex flex-col py-3">
-              {[{ href: "/new", label: "Make a call" }, ...LINKS, { href: "/me", label: "Portfolio" }].map((l) => (
-                <li key={l.href}>
-                  <Link href={l.href} className="flex items-center justify-between py-3 display text-3xl" onClick={() => setMenu(false)}>
-                    {l.label}
-                    <ArrowRight className="h-5 w-5" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
       </header>
+      {menu && <MobileMenu claimable={claimable} onClose={() => setMenu(false)} />}
+    </>
+  );
+}
+
+const MENU_LINKS = [...LINKS, { href: "/me", label: "Portfolio" }];
+
+/** C3 mobile menu: full-screen ink (z:70), numbered links, network row and Make a call at the bottom. */
+function MobileMenu({ claimable, onClose }: { claimable: number; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => closeRef.current?.focus(), []);
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Menu" className="curtain-in fixed inset-0 z-[70] flex flex-col bg-ink text-paper lg:hidden">
+      <div className="bg-ink font-mono text-[12px] tracking-[0.04em]">
+        <div className="wrap flex h-8 items-center justify-between gap-4">
+          <span className="flex items-center gap-2">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-paper" />
+            <span className="uppercase">devnet</span> · not real money
+          </span>
+          <FundsLink />
+        </div>
+      </div>
+      <div className="wrap flex items-center justify-between border-b border-white/15 py-3">
+        <Link href="/" aria-label="Crier home" onClick={onClose}>
+          <Logo />
+        </Link>
+        <div className="flex items-center gap-2.5">
+          <WalletChip dark compact />
+          <button ref={closeRef} type="button" aria-label="Close menu" onClick={onClose} className="grid h-12 w-12 place-items-center rounded-full bg-paper text-ink">
+            <Close className="h-6 w-6" />
+          </button>
+        </div>
+      </div>
+      <nav aria-label="Menu" className="wrap flex-1 overflow-y-auto pt-2">
+        <ul>
+          {MENU_LINKS.map((l, i) => (
+            <li key={l.href} className="link-up border-b border-white/15" style={{ ["--i" as string]: i }}>
+              <Link href={l.href} onClick={onClose} className="flex min-h-[64px] items-center gap-4 py-3">
+                <span className="num w-6 text-[12px] text-paper/50">0{i + 1}</span>
+                <span className="display text-[38px]">{l.label}</span>
+                {l.href === "/season" && (
+                  <span className="rounded-md bg-accent px-2 py-0.5 font-mono text-[11px] font-bold tracking-[0.1em] text-ink">NEW</span>
+                )}
+                {l.href === "/me" && claimable > 0 && (
+                  <span className="num rounded-full bg-ok px-2.5 py-0.5 text-[12px] font-bold">{claimable} to claim</span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="wrap space-y-3 pt-4 pb-6">
+        <NetworkSwitch variant="row" />
+        <MakeCallButton full />
+      </div>
     </div>
   );
 }

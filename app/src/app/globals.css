@@ -19,6 +19,7 @@
   --color-fade: #ffa559;
   --color-rust: #b8461b;
   --color-ok: #1f7a4d;
+  --color-rust-soft: #f8d7d2;
 
   --font-display: var(--font-inter-tight), "Arial Narrow", system-ui, sans-serif;
   --font-sans: var(--font-inter), system-ui, sans-serif;
@@ -29,6 +30,12 @@
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out-crier: cubic-bezier(0.65, 0, 0.35, 1);
+  /* GSAP easing names from the design's animation brief. */
+  --ease-power2-out: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-power3-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-power2-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-back-out: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-back-out-2: cubic-bezier(0.34, 2.2, 0.64, 1);
 }
 
 :root {
@@ -448,6 +455,144 @@ details > summary::-webkit-details-marker {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* ---- Design spec motion (SPEC §2 animation brief) ---- */
+
+/* Network dropdown / wallet menu: y -8→0, fade, 200ms power2.out; rows stagger 30ms. */
+@keyframes crier-menu {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.menu-in {
+  animation: crier-menu 200ms var(--ease-power2-out) both;
+}
+.menu-in > * {
+  animation: crier-menu 200ms var(--ease-power2-out) both;
+}
+.menu-in > *:nth-child(2) { animation-delay: 30ms; }
+.menu-in > *:nth-child(3) { animation-delay: 60ms; }
+.menu-in > *:nth-child(4) { animation-delay: 90ms; }
+.menu-in > *:nth-child(5) { animation-delay: 120ms; }
+.chev {
+  transition: transform 200ms var(--ease-power2-out);
+}
+[aria-expanded="true"] > .chev,
+[aria-expanded="true"] .chev {
+  transform: rotate(180deg);
+}
+
+/* Nav link underline: scaleX 0→1 from the left, 220ms. */
+.nav-link {
+  position: relative;
+}
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 2px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms var(--ease-power2-out);
+}
+.nav-link:hover::after,
+.nav-link[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+/* C mark: rotate 0→90° on hover, 400ms back.out. */
+.mark-spin {
+  transition: transform 400ms var(--ease-back-out);
+}
+a:hover .mark-spin {
+  transform: rotate(90deg);
+}
+
+/* Claimable dot: scale 0→1.2→1, 300ms. */
+@keyframes crier-pop {
+  0% { transform: scale(0); }
+  60% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+.pop-in {
+  animation: crier-pop 300ms var(--ease-back-out-2) both;
+}
+
+/* Centered popup: scale .96→1 + y 8→0 + fade, 220ms power3.out. */
+@keyframes crier-popup {
+  from { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.popup-in {
+  animation: crier-popup 220ms var(--ease-power3-out) both;
+}
+/* Bottom sheet (phones): y 100%→0, 320ms expo.out. */
+@keyframes crier-sheet {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+.sheet-in {
+  animation: crier-sheet 320ms var(--ease-out-expo) both;
+}
+@media (min-width: 640px) {
+  .sheet-in.sm-popup {
+    animation: crier-popup 260ms var(--ease-out-expo) both;
+  }
+}
+
+/* Mobile menu: clip-path from the top, 360ms expo.out; links rise y 24→0, staggered 40ms. */
+@keyframes crier-curtain {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes crier-link-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+.curtain-in {
+  animation: crier-curtain 360ms var(--ease-out-expo) both;
+}
+.curtain-in .link-up {
+  animation: crier-link-up 360ms var(--ease-out-expo) both;
+  animation-delay: calc(120ms + var(--i, 0) * 40ms);
+}
+
+/* Mainnet track: fill 0→50%, then the Audit node pulses. */
+@keyframes crier-track {
+  from { width: 0; }
+  to { width: 50%; }
+}
+.track-fill {
+  animation: crier-track 700ms 150ms var(--ease-power2-out) both;
+}
+@keyframes crier-ring {
+  0% { box-shadow: 0 0 0 0 rgb(255 96 0 / 0.55); }
+  100% { box-shadow: 0 0 0 6px rgb(255 96 0 / 0); }
+}
+.ring-pulse {
+  animation: crier-ring 1.6s 850ms ease-out infinite;
+}
+
+/* Skeleton: shimmer on paper-deep, 1.2s loop. */
+@keyframes crier-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--color-paper-deep) 0%, #f1ebe1 50%, var(--color-paper-deep) 100%);
+  background-size: 200% 100%;
+  animation: crier-shimmer 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none !important;
+    background: var(--color-paper-deep);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
