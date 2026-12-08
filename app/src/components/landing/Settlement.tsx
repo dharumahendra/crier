@@ -1,26 +1,29 @@
 "use client";
-import { FEEDS, type CallView } from "@crier/core";
+import type { CallView } from "@crier/core";
 import { etDeadline, usd } from "@/components/format";
 import { explorerAddress } from "@/lib/env";
 import { Kicker, Star } from "@/components/ui";
 
-const WINDOW: Record<string, number> = { SOL: 75, BTC: 150 };
 const et = (ts: number) =>
   new Date(ts * 1000).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-6)}`;
 
 /** "(05) Settlement": how a call settles, shown on the newest call Pyth actually settled. */
 export function Settlement({ example }: { example: CallView | null }) {
   const ex = example && example.resolvedPrice !== null && example.asset ? example : null;
-  const win = ex ? WINDOW[ex.asset!] : 75;
   const backWon = ex?.outcome === "yes";
   const steps = [
-    { t: ex ? et(ex.endTs) : "Expiry", title: "Expiry", body: "Trading closes. No new Back or Fade." },
-    { t: `+0 → ${win}s`, title: "Read window", body: "The keeper reads the Pyth account on-chain — not an API." },
+    { t: ex ? et(ex.endTs) : "Deadline", title: "Expiry", body: "Trading closes. No new Back or Fade." },
     {
-      t: ex?.resolvedPublishTime ? et(ex.resolvedPublishTime) : "Inside the window",
-      title: "Price lands",
-      body: ex ? `${usd(ex.resolvedPrice!)} · VerificationLevel::Full` : "A fully verified Pyth price inside the window.",
+      t: ex?.resolvedPublishTime ? et(ex.resolvedPublishTime) : "First publish ≥ deadline",
+      title: "First price",
+      body: ex
+        ? `${usd(ex.resolvedPrice!)}: the first Pyth price at or after the deadline.`
+        : "The first Pyth price published at or after the deadline. Exactly one qualifies.",
+    },
+    {
+      t: "prev < deadline ≤ publish",
+      title: "Checked on-chain",
+      body: "The program verifies the Pyth update: full verification, the call's feed, and its previous publish time before the deadline.",
     },
     {
       t: ex?.resolvedPublishTime ? et(ex.resolvedPublishTime) : "Same transaction",
@@ -41,11 +44,12 @@ export function Settlement({ example }: { example: CallView | null }) {
         </Kicker>
         <h2 className="display tighten mx-auto mt-8 max-w-5xl text-[64px] md:text-[150px] lg:text-[180px]">No opinions at expiry.</h2>
         <p className="mx-auto mt-10 max-w-3xl text-[17px] leading-relaxed text-paper/70 md:text-[20px]">
-          Calls resolve from the Pyth SOL/USD and BTC/USD feed accounts, read inside a fixed window after expiry (SOL 75 s, BTC 150 s). Ties go to
-          Fade. There is no admin override.
+          A call settles on the first Pyth SOL/USD or BTC/USD price published at or after its deadline. The program checks that price itself: fully
+          verified, the right feed, and a previous publish time before the deadline, so exactly one price qualifies. Ties go to Fade. There is no
+          admin override.
         </p>
         <div className="mt-10 flex flex-wrap justify-center gap-3">
-          {["SOL/USD · updates ~40s", "BTC/USD · updates ~60-100s", "VerificationLevel::Full"].map((t) => (
+          {["Pyth Receiver · PriceUpdateV2", "prev_publish_time < end_ts ≤ publish_time", "VerificationLevel::Full"].map((t) => (
             <span key={t} className="flex items-center gap-2 rounded-full border border-white/20 px-4 py-2 font-mono text-[13px]">
               <Star className="h-3 w-3" />
               {t}
@@ -89,7 +93,8 @@ export function Settlement({ example }: { example: CallView | null }) {
             <dl>
               {(ex
                 ? [
-                    ["feed", `${ex.asset}/USD · ${short(FEEDS[ex.asset!].priceAccount.toBase58())}`],
+                    ["feed", `${ex.asset}/USD · Pyth Receiver`],
+                    ["deadline", `${et(ex.endTs)} ET`],
                     ["publish_time", ex.resolvedPublishTime ? `${new Date(ex.resolvedPublishTime * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" })} ${et(ex.resolvedPublishTime)} ET` : "–"],
                     ["price", ex.resolvedPrice!.toLocaleString("en-US", { maximumFractionDigits: 2 })],
                     ["verification", "Full"],
@@ -97,9 +102,10 @@ export function Settlement({ example }: { example: CallView | null }) {
                     ["result", `${backWon ? "Back" : "Fade"} wins ✓`],
                   ]
                 : [
-                    ["feed", "SOL/USD · Pyth Receiver account"],
-                    ["publish_time", "inside the read window"],
-                    ["price", "read on-chain"],
+                    ["feed", "SOL/USD · Pyth Receiver"],
+                    ["deadline", "from the call"],
+                    ["publish_time", "first at or after the deadline"],
+                    ["price", "checked on-chain"],
                     ["verification", "Full"],
                     ["target", "from the call"],
                     ["result", "Back or Fade wins"],
@@ -116,15 +122,15 @@ export function Settlement({ example }: { example: CallView | null }) {
           </div>
 
           <div className="rounded-[24px] bg-fade p-6 text-ink sm:p-7">
-            <p className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase">If no price lands in time</p>
-            <h3 className="display mt-4 text-[34px] tracking-[-0.05em] sm:text-[40px]">Nobody loses to a missing feed.</h3>
+            <p className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase">Nobody picks the price</p>
+            <h3 className="display mt-4 text-[34px] tracking-[-0.05em] sm:text-[40px]">One price. Checked by the program.</h3>
             <p className="mt-4 text-[15px] leading-relaxed">
-              If Pyth doesn&rsquo;t publish inside the window, anyone can settle the call later from the first Pyth price after expiry. The program
-              checks that update&rsquo;s previous publish time is before expiry, so exactly one price qualifies.
+              Crier&rsquo;s keeper posts the Pyth update a minute or two after the deadline, but anyone may send it. Pyth keeps that update for good,
+              so a slow keeper only delays settlement; it can&rsquo;t change the result. An earlier, later or partly verified price is rejected.
             </p>
             <dl className="mt-6 border-t-2 border-ink text-[15px]">
               {[
-                ["Window missed", "→ first price after expiry"],
+                ["Which price", "→ first at or after the deadline"],
                 ["Who can settle", "→ anyone"],
                 ["Admin override", "→ none"],
               ].map(([k, v]) => (

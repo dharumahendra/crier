@@ -128,7 +128,7 @@ const STEPS = [
   },
   {
     title: "Settle & claim",
-    body: "After expiry the keeper reads the Pyth feed inside its window and resolves. Winners claim, you withdraw fees.",
+    body: "After the deadline the first Pyth price settles it, checked by the program. Winners claim, you withdraw fees.",
     icon: (
       <svg viewBox="0 0 24 24" className="h-10 w-10" aria-hidden fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 2.5l2.4 1.8 3-.2.9 2.9 2.4 1.8-.9 2.9.9 2.9-2.4 1.8-.9 2.9-3-.2L12 21.5l-2.4-1.8-3 .2-.9-2.9-2.4-1.8.9-2.9-.9-2.9 2.4-1.8.9-2.9 3 .2Z" />
@@ -151,7 +151,7 @@ const FAQ = [
   },
   {
     q: "What if the price feed stalls?",
-    a: "A call settles only from a Pyth price published inside its window after expiry (SOL 75 s, BTC 150 s). If none lands, anyone can settle it later from the first Pyth price after expiry: the program checks that update's previous publish time is before expiry, so exactly one price qualifies. There is no admin override.",
+    a: "Nothing changes. A call settles on the first Pyth price published at or after its deadline: the program checks that update's previous publish time is before the deadline, so exactly one price qualifies however long Pyth takes. Pyth keeps that update permanently, so a late feed or a slow keeper only delays settlement. There is no admin override.",
   },
   {
     q: "How are opening odds set?",
@@ -159,7 +159,7 @@ const FAQ = [
   },
   {
     q: "Who can resolve a call?",
-    a: "Anyone, once it has expired. The Crier program reads the Pyth price account itself and never takes an outcome from whoever sends the transaction. Crier's keeper does it automatically within a minute or two.",
+    a: "Anyone, once it has expired, by posting that first Pyth update. The Crier program checks the price itself and never takes an outcome from whoever sends the transaction. Crier's keeper does it automatically within a minute or two.",
   },
   {
     q: "Is this real money?",

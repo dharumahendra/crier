@@ -156,9 +156,9 @@ export function Hero({ featured, second, settled, next, quote, season, btc, btcH
               <span className="text-[#3ddc97]">{settled ? `Settled · ${settled.outcome === "yes" ? "Back won" : "Fade won"}` : "Settled by Pyth"}</span>
             </p>
             <p className="display mt-auto text-[44px] leading-none tracking-[-0.06em] text-[#3ddc97]">
-              {win ? `+${(1 / Math.max(win, 0.01)).toFixed(1)}×` : "75 s"}
+              {win ? `+${(1 / Math.max(win, 0.01)).toFixed(1)}×` : "1st"}
             </p>
-            <p className={`${tag} mt-3 leading-relaxed text-paper/60`}>{settled ? `${settled.headline} · winners' payoff at open` : "SOL read window after expiry"}</p>
+            <p className={`${tag} mt-3 leading-relaxed text-paper/60`}>{settled ? `${settled.headline} · winners' payoff at open` : "Pyth price after the deadline"}</p>
           </Card>
 
           <Card i={5} className="bg-accent text-ink" href={season.top ? `/u/${season.top.caller}` : "/season"} label="Season standings">
