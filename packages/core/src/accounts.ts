@@ -74,6 +74,8 @@ export interface ConfigAccount {
   feeds: FeedEntryAccount[];
   /** B3: the wallet allowed (with each vault's follower) to run copy_execute. */
   keeper: PublicKey;
+  /** B8: only resolve_call_exact settles calls (the sponsor-feed path is closed). */
+  exactOnly: boolean;
 }
 
 export function assetForFeedId(feedId: string): AssetSymbol | null {
@@ -146,6 +148,7 @@ export function decodeConfig(data: Buffer | Uint8Array): ConfigAccount {
       maxPublishDelay: num(f.max_publish_delay),
     })),
     keeper: a.keeper,
+    exactOnly: Boolean(a.exact_only),
   };
 }
 

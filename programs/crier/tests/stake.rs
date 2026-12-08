@@ -172,6 +172,25 @@ fn only_the_caller_inside_ten_minutes() {
     expect_code(stake(&mut s, ONE_USDC), crier_err(CrierError::StakeWindowClosed));
 }
 
+/// B7: on a 16-minute call the window is a quarter of it (240 s), not 10 minutes.
+#[test]
+fn a_short_call_only_allows_staking_in_its_first_quarter() {
+    let mut env = setup_env();
+    let caller = env.caller();
+    let id = env.new_market_id();
+    let end_ts = env.now() + 16 * 60;
+    let c = create_call_with(&mut env, &caller, sol_above_70(id, end_ts), SOL_FEED_ACCOUNT);
+    let caller_usdc = give_tokens(&mut env.svm, &caller.pubkey(), &MUSDC_MINT, 10 * ONE_USDC);
+    let created = read_call(&env.svm, &c.call).created_ts;
+    set_time(&mut env.svm, created + 240);
+    expect_ok(send(&mut env.svm, &[stake_ix(&caller.pubkey(), &c.call, caller_usdc, ONE_USDC)], &caller, &[]), "stake at 240 s");
+    set_time(&mut env.svm, created + 241);
+    expect_code(
+        send(&mut env.svm, &[stake_ix(&caller.pubkey(), &c.call, caller_usdc, ONE_USDC)], &caller, &[]),
+        crier_err(CrierError::StakeWindowClosed),
+    );
+}
+
 #[test]
 fn settle_pays_only_the_real_caller_and_treasury() {
     let mut s = setup();

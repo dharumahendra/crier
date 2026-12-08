@@ -46,6 +46,10 @@ pub mod crier {
         instructions::config::set_keeper_handler(ctx, keeper)
     }
 
+    pub fn set_exact_only(ctx: Context<UpdateConfig>, exact_only: bool) -> Result<()> {
+        instructions::config::set_exact_only_handler(ctx, exact_only)
+    }
+
     /// B4: permissionless, from the first Pyth price at or after `end_ts`; also settles Stale calls.
     pub fn resolve_call_exact(ctx: Context<ResolveCallExact>) -> Result<()> {
         instructions::resolve_call::resolve_call_exact_handler(ctx)

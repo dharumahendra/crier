@@ -55,19 +55,23 @@ pub struct StakeOnCall<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// B1 stage 2: lock mUSDC on the caller's own open call, within the first
-/// STAKE_WINDOW_SECS. It stays locked until the call settles; no early exit.
+/// B7: the stake window is the first STAKE_WINDOW_SECS or the first quarter of
+/// the call, whichever is shorter, so a caller cannot add "conviction" on a short
+/// call once the price has mostly decided it.
+pub fn stake_window_end(created_ts: i64, end_ts: i64) -> Result<i64> {
+    let quarter = end_ts.checked_sub(created_ts).ok_or(CrierError::MathOverflow)? / 4;
+    created_ts.checked_add(STAKE_WINDOW_SECS.min(quarter)).ok_or(error!(CrierError::MathOverflow))
+}
+
+/// B1 stage 2: lock mUSDC on the caller's own open call, inside `stake_window_end`.
+/// It stays locked until the call settles; no early exit.
 pub fn stake_on_call_handler(ctx: Context<StakeOnCall>, amount: u64) -> Result<()> {
     require!(amount > 0, CrierError::ZeroAmount);
     let now = Clock::get()?.unix_timestamp;
     let call = &ctx.accounts.call;
     require!(call.status == CallStatus::Open, CrierError::AlreadyResolved);
     require!(now < call.end_ts, CrierError::StakeWindowClosed);
-    let window_end = call
-        .created_ts
-        .checked_add(STAKE_WINDOW_SECS)
-        .ok_or(CrierError::MathOverflow)?;
-    require!(now <= window_end, CrierError::StakeWindowClosed);
+    require!(now <= stake_window_end(call.created_ts, call.end_ts)?, CrierError::StakeWindowClosed);
 
     token::transfer(
         CpiContext::new(
@@ -184,4 +188,19 @@ pub fn settle_stake_handler(ctx: Context<SettleStake>) -> Result<()> {
 
     emit!(StakeSettled { call: call_key, caller: ctx.accounts.stake.caller, amount, returned });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stake_window_is_ten_minutes_or_a_quarter_of_the_call() {
+        // 15-minute call: 225 s
+        assert_eq!(stake_window_end(1_000, 1_000 + 900).unwrap(), 1_225);
+        // one-hour call: capped at 10 minutes
+        assert_eq!(stake_window_end(1_000, 1_000 + 3_600).unwrap(), 1_600);
+        // exactly 40 minutes: both 600 s
+        assert_eq!(stake_window_end(1_000, 1_000 + 2_400).unwrap(), 1_600);
+    }
 }

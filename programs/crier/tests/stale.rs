@@ -84,6 +84,32 @@ fn tc_p27_stale_call_resolves_trustlessly_from_the_first_price() {
     expect_code(try_with(&mut env, c.end_ts - 1, c.end_ts + 1, V::Full, PYTH_RECEIVER_ID), crier_err(CrierError::AlreadyResolved));
 }
 
+/// B8: with exact_only on, the sponsor path (resolver may pick between in-window
+/// updates) is closed; only the unique first price settles. Only the admin flips it.
+#[test]
+fn exact_only_closes_the_sponsor_path() {
+    let mut env = setup_env();
+    let caller = env.caller();
+    let c = create_default_call(&mut env, &caller);
+    let anyone = funded_keypair(&mut env.svm, 100_000_000);
+    let admin = env.admin.insecure_clone();
+
+    expect_code(send(&mut env.svm, &[set_exact_only_ix(&anyone.pubkey(), true)], &anyone, &[]), crier_err(CrierError::Unauthorized));
+    expect_ok(send(&mut env.svm, &[set_exact_only_ix(&admin.pubkey(), true)], &admin, &[]), "set_exact_only");
+    assert!(read_config(&env.svm).exact_only);
+
+    set_time(&mut env.svm, c.end_ts + 5);
+    set_price(&mut env.svm, SOL_FEED_ACCOUNT, SOL_FEED_ID, usd(71.0), c.end_ts + 5);
+    let ix = resolve_ix(&anyone.pubkey(), &c.call, &caller.pubkey(), &c.keys.market, SOL_FEED_ACCOUNT);
+    expect_code(send(&mut env.svm, &[ix], &anyone, &[]), crier_err(CrierError::ExactResolutionOnly));
+
+    let posted = Pubkey::new_unique();
+    set_posted_update(&mut env.svm, posted, PYTH_RECEIVER_ID, SOL_FEED_ID, usd(71.0), c.end_ts - 1, c.end_ts + 1, pyth_solana_receiver_sdk::price_update::VerificationLevel::Full);
+    let ix = resolve_exact_ix(&anyone.pubkey(), &c.call, &caller.pubkey(), &c.keys.market, posted);
+    expect_ok(send(&mut env.svm, &[ix], &anyone, &[]), "resolve_call_exact");
+    assert_eq!(read_call(&env.svm, &c.call).outcome, Outcome::Yes);
+}
+
 #[test]
 fn resolve_exact_also_settles_an_open_call_but_not_before_the_end() {
     let mut env = setup_env();

@@ -419,6 +419,14 @@ pub fn set_keeper_ix(admin: &Pubkey, keeper: Pubkey) -> Instruction {
     }
 }
 
+pub fn set_exact_only_ix(admin: &Pubkey, exact_only: bool) -> Instruction {
+    Instruction {
+        program_id: crier::ID,
+        accounts: crier::accounts::UpdateConfig { admin: *admin, config: config_pda() }.to_account_metas(None),
+        data: crier::instruction::SetExactOnly { exact_only }.data(),
+    }
+}
+
 // ------------------------------------------------------------- environment
 
 pub struct Env {

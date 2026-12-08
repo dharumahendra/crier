@@ -37,6 +37,10 @@ pub struct Config {
     /// (set by `set_keeper`). Appended last: older Config accounts have spare
     /// zeroed space here, since `feeds` is far below MAX_FEEDS.
     pub keeper: Pubkey,
+    /// B8: when true, `resolve_call` (sponsor feed, any price inside the window,
+    /// so the resolver can pick between updates) is refused and only
+    /// `resolve_call_exact` (the unique first price after end_ts) settles calls.
+    pub exact_only: bool,
 }
 
 impl Config {

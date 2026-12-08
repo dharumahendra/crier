@@ -2375,6 +2375,53 @@
       "args": []
     },
     {
+      "name": "set_exact_only",
+      "discriminator": [
+        188,
+        75,
+        14,
+        25,
+        28,
+        244,
+        204,
+        52
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "exact_only",
+          "type": "bool"
+        }
+      ]
+    },
+    {
       "name": "set_keeper",
       "discriminator": [
         102,
@@ -3156,6 +3203,11 @@
       "code": 6031,
       "name": "NotCopyExecutor",
       "msg": "Only the keeper or the vault's follower can execute a copy"
+    },
+    {
+      "code": 6032,
+      "name": "ExactResolutionOnly",
+      "msg": "Only resolve_call_exact settles calls (exact_only is on)"
     }
   ],
   "types": [
@@ -3501,6 +3553,15 @@
               "zeroed space here, since `feeds` is far below MAX_FEEDS."
             ],
             "type": "pubkey"
+          },
+          {
+            "name": "exact_only",
+            "docs": [
+              "B8: when true, `resolve_call` (sponsor feed, any price inside the window,",
+              "so the resolver can pick between updates) is refused and only",
+              "`resolve_call_exact` (the unique first price after end_ts) settles calls."
+            ],
+            "type": "bool"
           }
         ]
       }

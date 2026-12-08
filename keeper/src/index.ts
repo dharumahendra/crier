@@ -104,7 +104,7 @@ const alerted = new Set<string>();
 const stats = { resolved: 0, resolvedExact: 0, staled: 0, lastScan: 0, lastTick: 0 };
 /** B4: Pyth API key for historical updates (Benchmarks/Hermes); without it missed calls wait for anyone who has one. */
 const PYTH_API_KEY = (process.env.PYTH_API_KEY ?? "").trim();
-const EXACT_RETRY_MS = 5 * 60_000;
+const EXACT_RETRY_MS = 60_000;
 const exactTriedAt = new Map<string, number>();
 let exactBusy = false;
 
@@ -137,6 +137,8 @@ async function scan() {
         if (c.status === "resolved" || !c.asset) return false;
         if (Date.now() - (exactTriedAt.get(addr) ?? 0) < EXACT_RETRY_MS) return false;
         if (c.status === "stale") return true;
+        // B8: with exact_only the sponsor path is closed, so settle right after end_ts.
+        if (cfg.exactOnly) return now > c.endTs + 5;
         const delay = cfg.feeds.find((f) => f.feedId === c.feedId)?.maxPublishDelay ?? FEEDS[c.asset].maxPublishDelay;
         return now > c.endTs + delay + 60;
       });
@@ -160,7 +162,8 @@ async function scan() {
 }
 
 async function tick() {
-  if (!config || watch.size === 0) return;
+  // B8: with exact_only, resolve_call would be refused; scan() settles via resolve_call_exact.
+  if (!config || watch.size === 0 || config.exactOnly) return;
   const now = Math.floor(Date.now() / 1000);
   const due = [...watch.entries()].filter(([, c]) => c.endTs <= now);
   if (due.length === 0) return;

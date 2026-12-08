@@ -48,6 +48,7 @@ pub fn resolve_call_handler(ctx: Context<ResolveCall>) -> Result<()> {
         CallStatus::Stale => return err!(CrierError::CallStale),
     }
     require!(now >= call.end_ts, CrierError::NotExpired);
+    require!(!ctx.accounts.config.exact_only, CrierError::ExactResolutionOnly);
 
     let entry = ctx
         .accounts

@@ -66,4 +66,6 @@ pub enum CrierError {
     NotFirstPriceAfterEnd,
     #[msg("Only the keeper or the vault's follower can execute a copy")]
     NotCopyExecutor,
+    #[msg("Only resolve_call_exact settles calls (exact_only is on)")]
+    ExactResolutionOnly,
 }

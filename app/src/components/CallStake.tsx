@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
-import { STAKE_WINDOW_SECS, buildStakeIxs, fetchStake, stakeOutcome, stakeWindowLeft, toUsdc, type CallView, type StakeAccount } from "@crier/core";
+import { buildStakeIxs, fetchStake, stakeOutcome, stakeWindowLeft, stakeWindowSecs, toUsdc, type CallView, type StakeAccount } from "@crier/core";
 import { getClients } from "@/lib/clients";
 import { friendlyError } from "@/lib/txError";
 import { explorerTx } from "@/lib/env";
@@ -58,7 +58,7 @@ export function StakeYourCall({ call, now, stake, onDone }: { call: CallView; no
   const [amount, setAmount] = useState("10");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string; sig?: string } | null>(null);
-  const left = stakeWindowLeft(call.createdTs, now);
+  const left = stakeWindowLeft(call.createdTs, now, call.endTs);
   if (left <= 0 || call.phase !== "live") return null;
   const value = Number(amount);
   const valid = Number.isFinite(value) && value > 0 && value <= 1_000;
@@ -113,7 +113,7 @@ export function StakeYourCall({ call, now, stake, onDone }: { call: CallView; no
         </button>
       </div>
       <p className="mt-3 font-mono text-[12px] text-muted" suppressHydrationWarning>
-        Window closes in {mm}:{ss} ({STAKE_WINDOW_SECS / 60} min after the call opens)
+        Window closes in {mm}:{ss} ({Math.round(stakeWindowSecs(call.createdTs, call.endTs) / 60)} min after the call opens)
       </p>
       {notice && (
         <p role="status" data-testid="stake-notice" className={`mt-3 rounded-xl px-3 py-2 text-[14px] ${notice.ok ? "bg-ink/5" : "bg-rust/10 text-rust"}`}>

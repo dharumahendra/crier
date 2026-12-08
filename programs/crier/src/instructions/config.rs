@@ -96,3 +96,9 @@ pub fn set_keeper_handler(ctx: Context<UpdateConfig>, keeper: Pubkey) -> Result<
     ctx.accounts.config.keeper = keeper;
     Ok(())
 }
+
+/// B8: switch resolution to the deterministic first-price proof only.
+pub fn set_exact_only_handler(ctx: Context<UpdateConfig>, exact_only: bool) -> Result<()> {
+    ctx.accounts.config.exact_only = exact_only;
+    Ok(())
+}

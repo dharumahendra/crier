@@ -2381,6 +2381,53 @@ export type Crier = {
       "args": []
     },
     {
+      "name": "setExactOnly",
+      "discriminator": [
+        188,
+        75,
+        14,
+        25,
+        28,
+        244,
+        204,
+        52
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "exactOnly",
+          "type": "bool"
+        }
+      ]
+    },
+    {
       "name": "setKeeper",
       "discriminator": [
         102,
@@ -3162,6 +3209,11 @@ export type Crier = {
       "code": 6031,
       "name": "notCopyExecutor",
       "msg": "Only the keeper or the vault's follower can execute a copy"
+    },
+    {
+      "code": 6032,
+      "name": "exactResolutionOnly",
+      "msg": "Only resolve_call_exact settles calls (exact_only is on)"
     }
   ],
   "types": [
@@ -3507,6 +3559,15 @@ export type Crier = {
               "zeroed space here, since `feeds` is far below MAX_FEEDS."
             ],
             "type": "pubkey"
+          },
+          {
+            "name": "exactOnly",
+            "docs": [
+              "B8: when true, `resolve_call` (sponsor feed, any price inside the window,",
+              "so the resolver can pick between updates) is refused and only",
+              "`resolve_call_exact` (the unique first price after end_ts) settles calls."
+            ],
+            "type": "bool"
           }
         ]
       }

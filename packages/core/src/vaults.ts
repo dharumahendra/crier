@@ -73,9 +73,14 @@ export function copyExecuteMinOutput(p: {
   return min > floor ? min : floor;
 }
 
+/** B7 (program stake_window_end): 10 minutes or the call's first quarter, whichever is shorter. */
+export function stakeWindowSecs(createdTs: number, endTs: number): number {
+  return Math.min(STAKE_WINDOW_SECS, Math.trunc((endTs - createdTs) / 4));
+}
+
 /** Seconds left for the caller to stake on a call (0 when closed). */
-export function stakeWindowLeft(createdTs: number, now: number): number {
-  return Math.max(0, createdTs + STAKE_WINDOW_SECS - now);
+export function stakeWindowLeft(createdTs: number, now: number, endTs: number): number {
+  return Math.max(0, Math.min(createdTs + stakeWindowSecs(createdTs, endTs), endTs) - now);
 }
 
 export type StakeOutcome = "locked" | "returned" | "forfeited" | "refunded";

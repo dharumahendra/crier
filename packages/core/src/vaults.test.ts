@@ -21,6 +21,7 @@ import {
   stakePda,
   stakeVaultPda,
   stakeWindowLeft,
+  stakeWindowSecs,
 } from "./vaults";
 import { createClients } from "./builders";
 import { Connection } from "@solana/web3.js";
@@ -56,8 +57,12 @@ describe("copyMinOutput", () => {
 
 describe("stake helpers", () => {
   it("window and outcome", () => {
-    expect(stakeWindowLeft(1_000, 1_000 + 30)).toBe(STAKE_WINDOW_SECS - 30);
-    expect(stakeWindowLeft(1_000, 1_000 + STAKE_WINDOW_SECS + 1)).toBe(0);
+    expect(stakeWindowLeft(1_000, 1_000 + 30, 1_000 + 3_600)).toBe(STAKE_WINDOW_SECS - 30);
+    expect(stakeWindowLeft(1_000, 1_000 + STAKE_WINDOW_SECS + 1, 1_000 + 3_600)).toBe(0);
+    // B7: a 16-minute call only allows its first quarter (240 s)
+    expect(stakeWindowSecs(1_000, 1_000 + 960)).toBe(240);
+    expect(stakeWindowLeft(1_000, 1_000 + 200, 1_000 + 960)).toBe(40);
+    expect(stakeWindowLeft(1_000, 1_000 + 241, 1_000 + 960)).toBe(0);
     expect(stakeOutcome({ status: "open", outcome: "pending", adminResolved: false })).toBe("locked");
     expect(stakeOutcome({ status: "resolved", outcome: "yes", adminResolved: false })).toBe("returned");
     expect(stakeOutcome({ status: "resolved", outcome: "no", adminResolved: false })).toBe("forfeited");
