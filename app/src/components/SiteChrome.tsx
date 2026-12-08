@@ -62,8 +62,8 @@ const isActive = (path: string, href: string) => !href.startsWith("/#") && path.
 export function SiteChrome() {
   const path = usePathname();
   // The stats page is dark at every width.
-  // Pages 04, 05, 07 and 08 run on ink, and so does their navbar.
-  const dark = path.startsWith("/stats") || path.startsWith("/me") || path.startsWith("/u/") || path.startsWith("/callers");
+  // Pages 04, 05, 07 and 08 run on ink, and so does their navbar; so does the landing, whose hero is ink.
+  const dark = path === "/" || path.startsWith("/stats") || path.startsWith("/me") || path.startsWith("/u/") || path.startsWith("/callers");
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false);
   const claimable = usePortfolio(30_000).totals?.claimable ?? 0;

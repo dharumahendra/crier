@@ -14,7 +14,7 @@ import { Icon, Star } from "../ui";
 const DISMISS_DAYS = 7;
 const KEY = "crier:season-banner-dismissed";
 
-/** Page 01 v2: the season prize banner, dismissable for 7 days (localStorage). */
+/** Page 01 v2: the season prize banner as a floating toast, dismissable for 7 days (localStorage). */
 export function SeasonBanner({ season, now }: { season: Season; now: number }) {
   const [hidden, setHidden] = useState(true);
   useEffect(() => {
@@ -25,35 +25,37 @@ export function SeasonBanner({ season, now }: { season: Season; now: number }) {
   const left = Math.max(0, season.end - now);
   const ends = `${Math.floor(left / 86_400)}d ${Math.floor((left % 86_400) / 3600)}h`;
   return (
-    <div className="wrap pt-6" data-testid="season-banner">
-      <div className="drop-in relative flex items-center gap-4 rounded-[20px] bg-accent px-5 py-4 text-ink sm:gap-5 sm:px-6 sm:py-5">
-        <Star spikes={14} className="h-12 w-12 shrink-0 sm:h-14 sm:w-14" />
-        <Link href="/season" className="min-w-0 flex-1 after:absolute after:inset-0 sm:after:hidden">
-          <span className="block font-mono text-[11px] font-bold tracking-[0.14em] uppercase" suppressHydrationWarning>
-            {seasonLabel(season)} · <span className="hidden sm:inline">ends in </span>
-            {ends}
-          </span>
-          <span className="display mt-0.5 block text-[18px] sm:text-[26px]">
-            <span className="hidden sm:inline">{PRIZE_POOL} test mUSDC for this week’s sharpest callers.</span>
-            <span className="sm:hidden">{PRIZE_POOL} test mUSDC up for grabs</span>
-          </span>
-        </Link>
-        <Icon name="chevronRight" className="h-5 w-5 shrink-0 sm:hidden" />
-        <Link href="/season" className="press relative hidden h-12 shrink-0 items-center gap-2 rounded-full bg-ink px-5 text-[16px] font-semibold text-paper sm:inline-flex">
-          See leaderboard <Icon name="chevronRight" className="h-4 w-4" />
-        </Link>
-        <button
-          type="button"
-          aria-label="Dismiss for a week"
-          onClick={() => {
-            localStorage.setItem(KEY, String(Date.now()));
-            setHidden(true);
-          }}
-          className="relative hidden h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-ink/10 sm:grid"
-        >
-          <Icon name="plus" className="h-6 w-6 rotate-45" />
-        </button>
-      </div>
+    // Floating toast, bottom-left (z:60): above the page and the sticky navbar, so it never
+    // pushes or covers the hero. Bottom-right stays free for the app's toasts and tx sheet.
+    <div
+      data-testid="season-banner"
+      className="toast-in fixed inset-x-3 bottom-3 z-[60] flex items-center gap-3 rounded-[20px] bg-accent py-3 pr-2 pl-4 text-ink shadow-[0_20px_50px_-16px_rgb(0_0_0/0.6)] sm:inset-x-auto sm:bottom-6 sm:left-6 sm:w-[560px] sm:gap-4 sm:py-4 sm:pr-3 sm:pl-5"
+    >
+      <Star spikes={14} className="h-10 w-10 shrink-0 sm:h-12 sm:w-12" />
+      <Link href="/season" className="min-w-0 flex-1 after:absolute after:inset-0 sm:after:hidden">
+        <span className="block font-mono text-[11px] font-bold tracking-[0.14em] uppercase" suppressHydrationWarning>
+          {seasonLabel(season)} · <span className="hidden sm:inline">ends in </span>
+          {ends}
+        </span>
+        <span className="display mt-0.5 block text-[17px] sm:text-[20px]">
+          <span className="hidden sm:inline">{PRIZE_POOL} test mUSDC for the sharpest callers.</span>
+          <span className="sm:hidden">{PRIZE_POOL} test mUSDC up for grabs</span>
+        </span>
+      </Link>
+      <Link href="/season" className="press relative hidden h-11 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[15px] font-semibold text-paper sm:inline-flex">
+        Leaderboard <Icon name="chevronRight" className="h-4 w-4" />
+      </Link>
+      <button
+        type="button"
+        aria-label="Dismiss for a week"
+        onClick={() => {
+          localStorage.setItem(KEY, String(Date.now()));
+          setHidden(true);
+        }}
+        className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-ink/10"
+      >
+        <Icon name="plus" className="h-6 w-6 rotate-45" />
+      </button>
     </div>
   );
 }
