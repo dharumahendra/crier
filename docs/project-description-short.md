@@ -14,11 +14,11 @@ Thousands of price calls go out daily on X and in Telegram signal groups, many b
 
 **Back or Fade.** A follower opens the link, sees the live Pyth price against the target, and buys YES or NO for $1, $5 or $20. Max loss is the stake: no leverage, no liquidation. They can sell any time before expiry.
 
-**Settle.** After the deadline, anyone can press Resolve. Winners claim 1 mUSDC per winning token.
+**Settle.** After the deadline, Crier's keeper posts the first Pyth price at or after it, and the program settles the market. Winners claim 1 mUSDC per winning token.
 
 ## Nobody decides the winner
 
-Crier's program, not the caller, owns each market through a per-caller PDA. Its `resolve_call` accepts no outcome from the caller: it reads Pyth's sponsored price account at an address pinned in config, requires full verification and a publish time inside a short window after the deadline (75 s for SOL, 150 s for BTC), and a tie goes to NO. No Hermes, no API key, no permission. If no price lands, the call is settled by an admin after 24 hours, labelled publicly and left out of the caller's record.
+Crier's program, not the caller, owns each market through a per-caller PDA. It accepts no outcome from whoever resolves: it takes a signed Pyth update, fully verified on-chain for the feed pinned in config, and only if it is the first price at or after the deadline (the price before it came earlier). Exactly one price qualifies, so the resolver can't pick a better one, and a tie goes to NO. Crier's keeper posts it within about a minute; anyone with the same update can, no permission needed. There is no admin override: that instruction was removed from the program.
 
 ## Callers get paid
 
@@ -26,8 +26,8 @@ pm-AMM charges 2% per swap: half to its DAO, half to the market authority, which
 
 ## The social layer
 
-- **Skin in the game:** a caller can lock mUSDC on their own call; it comes back on a hit and goes to the treasury on a miss.
-- **Copy-back vaults:** a follower funds a vault per caller (amount per call, max open, Back or Fade) and it trades each new call on pm-AMM by itself through a program PDA. Withdraw any time.
+- **Skin in the game:** a caller can lock mUSDC on their own call in its first 10 minutes (or first quarter, if shorter); it comes back on a hit and goes to the treasury on a miss.
+- **Copy-back vaults:** a follower funds a vault per caller (amount per call, max open, Back or Fade), and Crier's keeper trades each new call on pm-AMM through a program PDA, with a quote-based minimum output so the copy can't be sandwiched. Withdraw any time.
 - **Follow, thesis and takes, edge and contrarian scores, ladders, a portfolio with Claim all, and a weekly season.**
 
 ## How Crier makes money
@@ -36,7 +36,8 @@ Two streams are live: a 20% treasury share of caller fees (0.2% of volume, tunab
 
 ## Under a minute from link to trade
 
-- An instant browser wallet with 1,000 test mUSDC; Solflare, Phantom and Backpack also connect.
+- An instant browser wallet with 1,000 test mUSDC (100 from Crier's stock when the shared faucet is capped); Solflare, Phantom and Backpack also connect.
+- Back or Fade straight from the landing board.
 - A relayer pays the network fee and market rent, so a caller needs almost no SOL; they only seed the market with mUSDC liquidity (min 50), which they collect after settlement.
 - An OG share card per call, a Solflare deeplink for mobile, and Phoenix's perp mark price with a "Trade on Phoenix" hand-off.
 
@@ -46,17 +47,18 @@ Two streams are live: a 20% treasury share of caller fees (0.2% of volume, tunab
 - Opening odds come from Pyth spot, target, time and volatility, checked on-chain so the first LP can't be drained.
 - The relayer co-signs only an allowlist of four instructions, simulates first and rate-limits.
 - Quotes replay pm-AMM's accrual, which the plain SDK recipe can miss by about 31% on quiet markets.
-- Tested with LiteSVM, Vitest and Playwright.
+- Copy trades run only from the keeper or the follower; stake and vault settlement are permissionless cranks.
+- Tested with LiteSVM, Vitest, Playwright against the live app, and a devnet smoke test.
 
 ## Why pm-AMM and Solana
 
-A caller's market may only draw a few dozen traders. Order books stay empty and LMSR needs subsidies, while pm-AMM is designed for binaries on price at time T and has liquidity from the first second. Solana makes one market per call cheap, Pyth price accounts are readable on-chain, and Solflare opens a link straight to a signable page.
+A caller's market may only draw a few dozen traders. Order books stay empty and LMSR needs subsidies, while pm-AMM is designed for binaries on price at time T and has liquidity from the first second. Solana makes one market per call cheap, Pyth prices are verified on-chain, and Solflare opens a link straight to a signable page.
 
 Pyth resolvers are common on pm-AMM devnet (about 2,700 price markets of 8,274 as of Dec 5, 2026), but none we sampled belonged to a person. Crier's edge is the social layer: one call, one caller, their fees, their record.
 
 ## What is live
 
-On Solana devnet: program `H4LQaHTtecbi9vJ5MCuEb4ZKJqfZFcsKGsP9utXgSd8r` on pm-AMM, a web app with feed, call pages, the make-a-call flow, profiles, stake and copy vaults, leaderboard, portfolio and a public stats page, plus a relayer and a keeper that resolves calls and cranks the vaults. SOL and BTC markets. Built on open-source pm-AMM, `@pm-amm/sdk` and its burner kit.
+On Solana devnet: program `H4LQaHTtecbi9vJ5MCuEb4ZKJqfZFcsKGsP9utXgSd8r` on pm-AMM, a web app with a landing board, feed, call pages, the make-a-call flow, profiles, stake and copy vaults, leaderboard, season, portfolio and a public stats page, plus a relayer and a keeper that settles calls from the first Pyth price, places copy trades and cranks the vaults. SOL and BTC markets. Built on open-source pm-AMM, `@pm-amm/sdk` and its burner kit.
 
 ## What comes next
 
