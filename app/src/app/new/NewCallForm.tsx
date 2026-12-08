@@ -27,7 +27,7 @@ import { pendingButtonLabel } from "@/wallet/state";
 import { useLivePrice, useNow } from "@/components/hooks";
 import { etDeadline, pct, shortAddr, usd } from "@/components/format";
 import { presetEnd, toLocalInput, type ExpiryPreset } from "@/components/expiry";
-import { ArrowRight, Asterisk, Kicker } from "@/components/ui";
+import { ArrowRight, Asterisk, Icon, Star } from "@/components/ui";
 
 const PRESETS: { id: ExpiryPreset; label: string; long: string }[] = [
   { id: "1h", label: "1h", long: "In 1 hour" },
@@ -81,9 +81,7 @@ function Token({
         <span key={String(label)} className="flash">
           {label}
         </span>
-        <span aria-hidden className={`ml-[0.1em] inline-block align-[0.55em] text-[0.28em] transition-transform ${open ? "rotate-180" : ""}`}>
-          ▼
-        </span>
+
       </button>
       {open && children}
     </span>
@@ -274,365 +272,413 @@ export function NewCallForm() {
 
   const chip = "press rounded-full border border-ink/20 px-3 py-1.5 text-[13px] font-medium hover:border-ink";
   const targetErr = errorFor("target");
+  const why = thesis.trim() ? cleanText(thesis) : null;
+  const thesisHash = useThesisHash(why?.ok ? why.text : "");
+  const payoutFor = (t: number) => {
+    if (!input) return null;
+    const bps = initialPriceBps({ ...input, target: t, sigmaBps: FEEDS[asset].sigmaBps });
+    const p = Math.min(0.97, Math.max(0.03, bps / 10_000));
+    return 1 / p;
+  };
+  const seg = (on: boolean, dark = false) =>
+    `press min-h-11 flex-1 text-[16px] font-bold ${on ? (dark ? "bg-ink text-accent" : "bg-accent text-ink") : dark ? "text-ink hover:bg-ink/10" : "text-paper hover:bg-white/10"}`;
 
   return (
     <form
-      className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-8"
+      className="grid gap-10 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:gap-16"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <section className="rounded-[32px] bg-ink p-6 text-paper sm:p-10" aria-label="Your call">
-        <p className="flex items-center gap-2 font-mono text-[12px] tracking-[0.12em] text-paper/60 uppercase">
-          <Asterisk className="h-4 w-4 text-accent" /> Your call · tap any orange word to change it
-        </p>
+      <div className="min-w-0">
+        <p className="kicker">Step 1 of 3 — Write the call</p>
+        <h1 className="display mt-3 text-[64px] md:text-[112px]">
+          <span className="md:hidden">Make a call</span>
+          <span className="hidden md:inline">Say it.</span>
+        </h1>
 
-        <div className="mt-8">
-          <div className="display text-[38px] leading-[1.18] sm:text-[52px] xl:text-[64px]">
-            I call{" "}
-            <Token name="asset" label={asset} open={pop === "asset"} onToggle={() => toggle("asset")}>
-              <Popover title="Pick an asset" onClose={() => setPop(null)}>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["SOL", "BTC"] as AssetSymbol[]).map((a) => (
+        <section className="mt-6 rounded-[32px] bg-ink p-6 text-paper sm:p-9" aria-label="Your call">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[12px] tracking-[0.12em] uppercase">
+            <p className="flex items-center gap-2 font-bold text-accent">
+              <Asterisk className="h-4 w-4" /> Your call
+            </p>
+            <p className="text-paper/60">Tap any orange word to change it</p>
+          </div>
+
+          <div className="mt-7 grid gap-8 md:grid-cols-[minmax(0,1fr)_220px]">
+            <div className="display text-[32px] sm:text-[44px]" style={{ lineHeight: 1.45 }}>
+          I call{" "}
+          <Token name="asset" label={asset} open={pop === "asset"} onToggle={() => toggle("asset")}>
+            <Popover title="Pick an asset" onClose={() => setPop(null)}>
+              <div className="grid grid-cols-2 gap-2">
+                {(["SOL", "BTC"] as AssetSymbol[]).map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => {
+                      setAsset(a);
+                      setPop(null);
+                    }}
+                    className={`press rounded-xl border p-3 text-left ${asset === a ? "border-ink bg-paper-deep" : "border-ink/15 hover:border-ink/50"}`}
+                  >
+                    <span className="block text-[18px] font-bold">{a}</span>
+                    <span className="num text-[13px] text-ink-soft">{prices[a] ? usd(prices[a]!.price) : "…"}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-3 text-[13px] text-ink-soft">Changing the asset resets the target to spot ±2%.</p>
+            </Popover>
+          </Token>{" "}
+          <br />
+          going{" "}
+          <Token name="direction" label={direction} open={pop === "direction"} onToggle={() => toggle("direction")}>
+            <Popover title="Direction" onClose={() => setPop(null)}>
+              {(["above", "below"] as Direction[]).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => {
+                    setDirection(d);
+                    setPop(null);
+                  }}
+                  className={`press mb-2 block w-full rounded-xl border p-3 text-left ${direction === d ? "border-ink bg-paper-deep" : "border-ink/15 hover:border-ink/50"}`}
+                >
+                  <span className="block font-bold capitalize">{d}</span>
+                  <span className="text-[13px] text-ink-soft">
+                    YES if the price is {d === "above" ? "above" : "below"} the target at expiry.
+                  </span>
+                </button>
+              ))}
+              <p className="text-[13px] text-ink-soft">A tie counts as NO.</p>
+            </Popover>
+          </Token>{" "}
+          <span className="relative inline-block">
+            <span className={`${tokenClass(!!targetErr)} cursor-text`}>
+              $
+              <InlineInput
+                aria-label="Target price in USD"
+                data-testid="target"
+                inputMode="decimal"
+                value={target}
+                onFocus={() => setPop("target")}
+                onChange={(e) => setTarget(e.target.value.replace(/[^0-9.]/g, ""))}
+              />
+            </span>
+            {pop === "target" && (
+              <Popover title="Type a price" onClose={() => setPop(null)}>
+                <p className="num text-[13px] text-ink-soft">
+                  {toGo !== null ? `${toGo >= 0 ? "+" : ""}${toGo.toFixed(1)}% vs spot` : "Reading spot…"}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {[-2, -1, 0, 1, 2, 5].map((p) => (
                     <button
-                      key={a}
+                      key={p}
                       type="button"
-                      onClick={() => {
-                        setAsset(a);
-                        setPop(null);
-                      }}
-                      className={`press rounded-xl border p-3 text-left ${asset === a ? "border-ink bg-paper-deep" : "border-ink/15 hover:border-ink/50"}`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => live && setTarget(fmtTarget(roundTarget(live.price * (1 + p / 100))))}
+                      className={chip}
                     >
-                      <span className="block text-[18px] font-bold">{a}</span>
-                      <span className="num text-[13px] text-ink-soft">{prices[a] ? usd(prices[a]!.price) : "…"}</span>
+                      {p === 0 ? "Spot" : `${p > 0 ? "+" : ""}${p}%`}
                     </button>
                   ))}
                 </div>
-                <p className="mt-3 text-[13px] text-ink-soft">Changing the asset resets the target to spot ±2%.</p>
-              </Popover>
-            </Token>{" "}
-            going{" "}
-            <Token name="direction" label={direction} open={pop === "direction"} onToggle={() => toggle("direction")}>
-              <Popover title="Direction" onClose={() => setPop(null)}>
-                {(["above", "below"] as Direction[]).map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => {
-                      setDirection(d);
-                      setPop(null);
-                    }}
-                    className={`press mb-2 block w-full rounded-xl border p-3 text-left ${direction === d ? "border-ink bg-paper-deep" : "border-ink/15 hover:border-ink/50"}`}
-                  >
-                    <span className="block font-bold capitalize">{d}</span>
-                    <span className="text-[13px] text-ink-soft">
-                      YES if the price is {d === "above" ? "above" : "below"} the target at expiry.
-                    </span>
-                  </button>
-                ))}
-                <p className="text-[13px] text-ink-soft">A tie counts as NO.</p>
-              </Popover>
-            </Token>{" "}
-            <span className="relative inline-block">
-              <span className={`${tokenClass(!!targetErr)} cursor-text`}>
-                $
-                <InlineInput
-                  aria-label="Target price in USD"
-                  data-testid="target"
-                  inputMode="decimal"
-                  value={target}
-                  onFocus={() => setPop("target")}
-                  onChange={(e) => setTarget(e.target.value.replace(/[^0-9.]/g, ""))}
-                />
-              </span>
-              {pop === "target" && (
-                <Popover title="Type a price" onClose={() => setPop(null)}>
-                  <p className="num text-[13px] text-ink-soft">
-                    {toGo !== null ? `${toGo >= 0 ? "+" : ""}${toGo.toFixed(1)}% vs spot` : "Reading spot…"}
+                {bandMin !== null && bandMax !== null && (
+                  <p className="num mt-3 flex justify-between text-[12px] text-ink-soft">
+                    <span>Min {usd(bandMin)}</span>
+                    <span>Max {usd(bandMax)}</span>
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {[-2, -1, 0, 1, 2, 5].map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => live && setTarget(fmtTarget(roundTarget(live.price * (1 + p / 100))))}
-                        className={chip}
-                      >
-                        {p === 0 ? "Spot" : `${p > 0 ? "+" : ""}${p}%`}
-                      </button>
-                    ))}
-                  </div>
-                  {bandMin !== null && bandMax !== null && (
-                    <p className="num mt-3 flex justify-between text-[12px] text-ink-soft">
-                      <span>Min {usd(bandMin)}</span>
-                      <span>Max {usd(bandMax)}</span>
-                    </p>
-                  )}
-                </Popover>
-              )}
-            </span>{" "}
-            by{" "}
-            <Token name="expiry" label={expiryWord} open={pop === "expiry"} onToggle={() => toggle("expiry")} error={!!errorFor("endTs")}>
-              <Popover title="Expiry" onClose={() => setPop(null)}>
-                {PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      choosePreset(p.id);
-                      if (p.id !== "custom") setPop(null);
-                    }}
-                    className={`press mb-1.5 block w-full rounded-xl border px-3 py-2 text-left ${preset === p.id ? "border-ink bg-paper-deep" : "border-ink/15 hover:border-ink/50"}`}
-                  >
-                    {p.long}
-                  </button>
-                ))}
-                <p className="text-[13px] text-ink-soft">At least 16 minutes, at most 30 days.</p>
-              </Popover>
-            </Token>{" "}
-            and back it with{" "}
-            <span className="relative inline-block">
-              <span className={`${tokenClass(!!errorFor("liquidityUsdc") || notEnough)} cursor-text`}>
-                <InlineInput
-                  aria-label="Starting liquidity in mUSDC"
-                  data-testid="liquidity"
-                  inputMode="decimal"
-                  value={liquidity}
-                  onFocus={() => setPop("liquidity")}
-                  onChange={(e) => setLiquidity(e.target.value.replace(/[^0-9.]/g, ""))}
-                />{" "}
-                mUSDC
-              </span>
-              {pop === "liquidity" && (
-                <Popover title="Seed the market" onClose={() => setPop(null)}>
-                  <p className="num text-[13px] text-ink-soft">
-                    Wallet: {wallet.balances ? `${wallet.balances.usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })} mUSDC` : "…"}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {LIQ.map((v) => (
-                      <button key={v} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setLiquidity(String(v))} className={chip}>
-                        {v}
-                      </button>
-                    ))}
-                    {wallet.balances && (
-                      <button
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => setLiquidity(String(Math.floor(wallet.balances!.usdc)))}
-                        className={chip}
-                      >
-                        Max
-                      </button>
-                    )}
-                  </div>
-                  <p className="mt-3 text-[13px] leading-snug text-ink-soft">
-                    Minimum 50. It seeds the market so people can trade right away; you get it back, plus or minus the market&apos;s
-                    moves, after settlement.
-                  </p>
-                </Popover>
-              )}
-              <span className="text-paper">.</span>
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-3xl bg-white/10 sm:grid-cols-3">
-          <div className="bg-char p-5">
-            <p className="flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">
-              <span className="live-dot" aria-hidden /> Pyth {asset}/USD now
-            </p>
-            <p className="num mt-3 text-[26px] font-bold" data-testid="spot">
-              {live ? usd(live.price) : "Reading the Pyth price…"}
-            </p>
-          </div>
-          <div className="bg-char p-5">
-            <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Target · {direction}</p>
-            <p className="num mt-3 text-[26px] font-bold text-accent">{targetNum > 0 ? usd(targetNum) : "—"}</p>
-            {toGo !== null && (
-              <p className="num mt-1 text-[13px] text-paper/60">
-                {toGo >= 0 ? "+" : ""}
-                {toGo.toFixed(1)}% from spot
-              </p>
-            )}
-          </div>
-          <div className="col-span-2 bg-char p-5 sm:col-span-1">
-            <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Opening odds · fair price</p>
-            <p className="display mt-2 text-[34px]">{odds !== null ? `${pct(odds)} YES` : "—"}</p>
-          </div>
-        </div>
-
-        {(targetErr || errorFor("endTs") || errorFor("liquidityUsdc") || errorFor("price") || notEnough) && (
-          <div role="alert" className="mt-6 rounded-2xl border border-dashed border-fade p-4 text-[15px] text-fade">
-            {[targetErr, errorFor("endTs"), errorFor("liquidityUsdc"), errorFor("price"), notEnough ? "Your wallet has less mUSDC than this." : null]
-              .filter(Boolean)
-              .map((m) => (
-                <p key={m!}>{m}</p>
-              ))}
-            {targetErr && live && bandMax !== null && bandMin !== null && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {targetNum > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setTarget(fmtTarget(targetNum > live.price ? bandMax : bandMin))}
-                    className="press rounded-full bg-fade px-4 py-1.5 text-[13px] font-semibold text-ink"
-                  >
-                    Use {usd(targetNum > live.price ? bandMax : bandMin)}
-                  </button>
                 )}
-                <button type="button" onClick={() => setTarget("")} className="press rounded-full border border-fade px-4 py-1.5 text-[13px] font-semibold">
-                  Reset to spot {direction === "above" ? "+" : "−"}2%
-                </button>
-              </div>
+              </Popover>
             )}
-          </div>
-        )}
-
-        <div className="mt-8 border-t border-white/10 pt-6">
-          <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Change expiry</p>
-          <div role="radiogroup" aria-label="Expiry" className="mt-3 flex flex-wrap gap-2">
-            {PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={preset === p.id}
-                onClick={() => choosePreset(p.id)}
-                className={`press rounded-full px-4 py-2 text-[14px] font-medium ${
-                  preset === p.id ? "bg-accent text-ink" : "border border-white/20 text-paper hover:border-white/50"
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          {preset === "custom" && (
-            <input
-              type="datetime-local"
-              aria-label="Custom expiry"
-              data-testid="custom-expiry"
-              value={custom}
-              onChange={(e) => setCustom(e.target.value)}
-              className="num mt-3 rounded-xl border border-white/20 bg-transparent px-4 py-2 text-paper [color-scheme:dark]"
-            />
-          )}
-          {endTs > 0 && (
-            <p className="num mt-3 text-[13px] text-paper/60" suppressHydrationWarning>
-              Settles {etDeadline(endTs)} · {new Date(endTs * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" })}
-            </p>
-          )}
-        </div>
-
-        <div className="mt-8 border-t border-white/10 pt-6">
-          <label htmlFor="thesis" className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">
-            Why? (optional)
-          </label>
-          <textarea
-            id="thesis"
-            data-testid="thesis"
-            value={thesis}
-            maxLength={MAX_TEXT}
-            rows={3}
-            onChange={(e) => setThesis(e.target.value)}
-            placeholder="ETF outflows and a token unlock on Thursday…"
-            className="mt-3 w-full resize-none rounded-2xl bg-white/5 px-4 py-3 text-[16px] text-paper placeholder:text-paper/35 focus:bg-white/10"
-          />
-          <p className="num mt-2 flex justify-between text-[12px] text-paper/55">
-            <span>Hashed on-chain with your call, shown on its page</span>
-            <span>
-              {thesis.length}/{MAX_TEXT}
+          </span>{" "}
+          <br />
+          by{" "}
+          <Token name="expiry" label={expiryWord} open={pop === "expiry"} onToggle={() => toggle("expiry")} error={!!errorFor("endTs")}>
+            <Popover title="Expiry" onClose={() => setPop(null)}>
+              {PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    choosePreset(p.id);
+                    if (p.id !== "custom") setPop(null);
+                  }}
+                  className={`press mb-1.5 block w-full rounded-xl border px-3 py-2 text-left ${preset === p.id ? "border-ink bg-paper-deep" : "border-ink/15 hover:border-ink/50"}`}
+                >
+                  {p.long}
+                </button>
+              ))}
+              <p className="text-[13px] text-ink-soft">At least 16 minutes, at most 30 days.</p>
+            </Popover>
+          </Token>{" "}
+          <br />
+          and back it with
+          <br />
+          <span className="relative inline-block">
+            <span className={`${tokenClass(!!errorFor("liquidityUsdc") || notEnough)} cursor-text`}>
+              <InlineInput
+                aria-label="Starting liquidity in mUSDC"
+                data-testid="liquidity"
+                inputMode="decimal"
+                value={liquidity}
+                onFocus={() => setPop("liquidity")}
+                onChange={(e) => setLiquidity(e.target.value.replace(/[^0-9.]/g, ""))}
+              />{" "}
+              mUSDC
             </span>
-          </p>
-        </div>
+            {pop === "liquidity" && (
+              <Popover title="Seed the market" onClose={() => setPop(null)}>
+                <p className="num text-[13px] text-ink-soft">
+                  Wallet: {wallet.balances ? `${wallet.balances.usdc.toLocaleString("en-US", { maximumFractionDigits: 2 })} mUSDC` : "…"}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {LIQ.map((v) => (
+                    <button key={v} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setLiquidity(String(v))} className={chip}>
+                      {v}
+                    </button>
+                  ))}
+                  {wallet.balances && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setLiquidity(String(Math.floor(wallet.balances!.usdc)))}
+                      className={chip}
+                    >
+                      Max
+                    </button>
+                  )}
+                </div>
+                <p className="mt-3 text-[13px] leading-snug text-ink-soft">
+                  Minimum 50. It seeds the market so people can trade right away; you get it back, plus or minus the market&apos;s
+                  moves, after settlement.
+                </p>
+              </Popover>
+            )}
+            <span className="text-paper">.</span>
+          </span>
+            </div>
 
-        <div className="mt-8 border-t border-white/10 pt-6" data-testid="ladder">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Ladder (optional)</p>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={ladder}
-              data-testid="ladder-toggle"
-              onClick={() => setLadder((v) => !v)}
-              className={`press rounded-full px-4 py-2 text-[14px] font-medium ${ladder ? "bg-accent text-ink" : "border border-white/20 text-paper hover:border-white/50"}`}
-            >
-              {ladder ? "Ladder on" : "Make it a ladder"}
-            </button>
+            <Gauge
+              asset={asset}
+              spot={live?.price ?? null}
+              target={targetNum > 0 ? targetNum : null}
+              toGo={toGo}
+              odds={odds}
+            />
           </div>
-          <p className="mt-2 text-[14px] text-paper/60">Several calls on the same expiry at stepped targets, so followers can pick how far they believe.</p>
-          {ladder && (
-            <div className="mt-4 space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-14 text-[13px] text-paper/60">Rungs</span>
-                {Array.from({ length: LADDER_MAX - LADDER_MIN + 1 }, (_, i) => i + LADDER_MIN).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    aria-pressed={ladderSize === n}
-                    onClick={() => setLadderSize(n)}
-                    className={`press rounded-full px-3.5 py-1.5 text-[13px] ${ladderSize === n ? "bg-paper text-ink" : "border border-white/20"}`}
-                  >
-                    {n}
+
+          {(targetErr || errorFor("endTs") || errorFor("liquidityUsdc") || errorFor("price") || notEnough) && (
+            <div role="alert" className="mt-6 rounded-2xl border border-dashed border-fade p-4 text-[15px] text-fade">
+              {[targetErr, errorFor("endTs"), errorFor("liquidityUsdc"), errorFor("price"), notEnough ? "Your wallet has less mUSDC than this." : null]
+                .filter(Boolean)
+                .map((m) => (
+                  <p key={m!}>{m}</p>
+                ))}
+              {targetErr && live && bandMax !== null && bandMin !== null && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {targetNum > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTarget(fmtTarget(targetNum > live.price ? bandMax : bandMin))}
+                      className="press rounded-full bg-fade px-4 py-1.5 text-[13px] font-semibold text-ink"
+                    >
+                      Use {usd(targetNum > live.price ? bandMax : bandMin)}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setTarget("")} className="press rounded-full border border-fade px-4 py-1.5 text-[13px] font-semibold">
+                    Reset to spot {direction === "above" ? "+" : "−"}2%
                   </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-14 text-[13px] text-paper/60">Step</span>
-                {[1, 2, 5].map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    aria-pressed={ladderStep === s}
-                    onClick={() => setLadderStep(s)}
-                    className={`press rounded-full px-3.5 py-1.5 text-[13px] ${ladderStep === s ? "bg-paper text-ink" : "border border-white/20"}`}
-                  >
-                    {s}%
-                  </button>
-                ))}
-              </div>
-              <ol className="num flex flex-wrap gap-2 text-[15px]" data-testid="ladder-rungs">
-                {rungs.map((t, i) => (
-                  <li key={t} className="rounded-xl bg-white/5 px-3 py-2">
-                    <span className="text-paper/50">{i + 1}.</span> {asset} {direction} {usd(t)}
-                  </li>
-                ))}
-              </ol>
-              {!ladderOk && <p className="text-[13px] text-fade">Every rung must be on the {direction === "above" ? "upside" : "downside"} of spot and within ±50%.</p>}
-              <p className="text-[13px] text-paper/55">
-                {rungs.length} calls × {liquidityNum || 0} mUSDC = {totalDeposit.toLocaleString("en-US")} mUSDC deposit. Each rung is its own market and counts as one call in the limits.
-              </p>
+                </div>
+              )}
             </div>
           )}
-        </div>
-      </section>
+
+          <div className="mt-8 rounded-[20px] bg-char p-4">
+            <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Change expiry</p>
+            <div role="radiogroup" aria-label="Expiry" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={preset === p.id}
+                  onClick={() => choosePreset(p.id)}
+                  className={`press min-h-11 rounded-lg font-mono text-[13px] font-bold ${preset === p.id ? "bg-accent text-ink" : "bg-white/10 text-paper hover:bg-white/15"}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            {preset === "custom" && (
+              <input
+                type="datetime-local"
+                aria-label="Custom expiry"
+                data-testid="custom-expiry"
+                value={custom}
+                onChange={(e) => setCustom(e.target.value)}
+                className="num mt-3 rounded-xl border border-white/20 bg-transparent px-4 py-2 text-paper [color-scheme:dark]"
+              />
+            )}
+            {endTs > 0 && (
+              <p className="num mt-3 text-[13px] text-paper/60" suppressHydrationWarning>
+                Settles {etDeadline(endTs)} · {new Date(endTs * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" })}
+              </p>
+            )}
+          </div>
+
+          <a href="#thesis" className="mt-8 flex items-center gap-3 border-t border-white/10 pt-6 text-[16px] text-paper/70 hover:text-paper">
+            <Icon name="chat" className="h-5 w-5 shrink-0 text-accent" />
+            <span className="truncate">{why?.ok ? `Why? ${why.text}` : "Why? Add a thesis below (optional)."}</span>
+          </a>
+        </section>
+
+        {/* Step 2: the thesis */}
+        <section className="mt-16" aria-labelledby="step-why">
+          <StepHead n="02" kicker="Step 2 of 3 — Why? (optional, shown on the call page)" title="Back it up." id="step-why" />
+          <div className="mt-6 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 md:gap-x-8">
+            <span aria-hidden className="hero-serif -mt-2 hidden text-[96px] leading-none text-accent md:block">
+              “
+            </span>
+            <div className="col-span-2 rounded-[18px] border-2 border-ink px-4 py-3 md:col-span-1 md:rounded-none md:border-0 md:border-l-2 md:border-accent md:py-1 md:pl-7">
+              <label htmlFor="thesis" className="sr-only">
+                Why? (optional)
+              </label>
+              <textarea
+                id="thesis"
+                data-testid="thesis"
+                value={thesis}
+                maxLength={MAX_TEXT}
+                rows={3}
+                onChange={(e) => setThesis(e.target.value)}
+                placeholder="ETF outflows and a token unlock on Thursday…"
+                style={{ lineHeight: 1.3 }}
+                className="hero-serif w-full resize-none bg-transparent text-[20px] !font-normal text-ink placeholder:text-ink/30 focus:outline-none md:text-[34px]"
+              />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
+                  <span className="font-mono text-[11px] tracking-[0.12em] text-muted uppercase">Try:</span>
+                  {TRY.map(([label, start], i) => (
+                    <span key={label} className="flex items-center gap-3">
+                      {i > 0 && <span className="text-muted">/</span>}
+                      <button
+                        type="button"
+                        onClick={() => setThesis((t) => (t.trim() ? t : start))}
+                        className="font-semibold hover:text-accent-deep"
+                      >
+                        {label}
+                      </button>
+                    </span>
+                  ))}
+                </p>
+                <Ring used={thesis.length} max={MAX_TEXT} />
+              </div>
+              {why && !why.ok && <p className="mt-2 text-[14px] text-rust">{why.error}</p>}
+            </div>
+          </div>
+          <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-ink px-5 py-3.5 text-paper" data-testid="thesis-hash">
+            <span className="font-mono text-[16px] font-bold text-accent">#</span>
+            <span className="font-mono text-[11px] tracking-[0.12em] text-paper/50 uppercase">SHA-256</span>
+            <span className="num text-[14px]">{thesisHash ? groupHash(thesisHash) : "nothing to hash yet"}</span>
+            <span className="ml-auto text-[14px] text-paper/60">Stored on-chain at publish. Can’t be edited.</span>
+          </p>
+        </section>
+
+        {/* Step 3: the ladder */}
+        <section className="mt-16" aria-labelledby="step-ladder" data-testid="ladder">
+          <StepHead n="03" accent kicker={`Step 3 of 3 — Optional · ${LADDER_MIN}–${LADDER_MAX} linked calls, one signature`} title="Climb the ladder." id="step-ladder" />
+          <div className="mt-6 rounded-[28px] bg-accent p-6 text-ink sm:p-8">
+            <div className="flex items-start justify-between gap-6">
+              <p className="max-w-xl text-[17px] font-semibold">Same direction, stepped targets. Each rung is its own market — further rungs pay more.</p>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={ladder}
+                aria-label="Make it a ladder"
+                data-testid="ladder-toggle"
+                onClick={() => setLadder((v) => !v)}
+                className={`relative h-9 w-[60px] shrink-0 rounded-full border-2 border-ink transition-colors ${ladder ? "bg-ink" : "bg-transparent"}`}
+              >
+                <span className={`absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full transition-all ${ladder ? "left-[28px] bg-accent" : "left-1 bg-ink"}`} />
+              </button>
+            </div>
+            {ladder && (
+              <div className="step-in">
+                <div className="mt-6 grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <p className="font-mono text-[11px] font-bold tracking-[0.12em] uppercase">Rungs</p>
+                    <div className="mt-2 flex overflow-hidden rounded-xl border-2 border-ink">
+                      {Array.from({ length: LADDER_MAX - LADDER_MIN + 1 }, (_, i) => i + LADDER_MIN).map((n) => (
+                        <button key={n} type="button" aria-pressed={ladderSize === n} onClick={() => setLadderSize(n)} className={seg(ladderSize === n, true)}>
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="font-mono text-[11px] font-bold tracking-[0.12em] uppercase">Step between rungs</p>
+                    <div className="mt-2 flex overflow-hidden rounded-xl border-2 border-ink">
+                      {[1, 2, 5].map((s) => (
+                        <button key={s} type="button" aria-pressed={ladderStep === s} onClick={() => setLadderStep(s)} className={seg(ladderStep === s, true)}>
+                          {s}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-6 rounded-[20px] bg-ink p-5 text-paper sm:p-6">
+                  <ol className="flex h-[230px] items-end gap-3" data-testid="ladder-rungs">
+                    {rungs.map((t, i) => {
+                      const pays = payoutFor(t);
+                      return (
+                        <li
+                          key={t}
+                          className={`grow-up flex min-w-0 flex-1 flex-col rounded-t-xl p-3 sm:p-4 ${i === 0 ? "bg-accent text-ink" : "bg-char"}`}
+                          style={{ height: `${55 + (i / Math.max(1, rungs.length - 1)) * 45}%`, ["--i" as string]: i }}
+                        >
+                          <span className="font-mono text-[10px] font-bold tracking-[0.12em] uppercase opacity-70">{i === 0 ? "Your call" : `Rung ${i + 1}`}</span>
+                          <span className="display mt-1 truncate text-[20px] sm:text-[26px]">{usd(t)}</span>
+                          {pays !== null && <span className={`mt-1 font-mono text-[12px] ${i === 0 ? "" : "text-fade"}`}>Back pays {pays.toFixed(1)}×</span>}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  <p className="num border-t border-dashed border-white/30 pt-2 text-right text-[12px] text-paper/55">NOW {live ? usd(live.price) : "…"}</p>
+                </div>
+                {!ladderOk && <p className="mt-4 text-[14px] font-semibold">Every rung must be on the {direction === "above" ? "upside" : "downside"} of spot and within ±50%.</p>}
+                <p className="mt-5 font-mono text-[11px] font-bold tracking-[0.12em] uppercase">
+                  Each rung needs ≥50 mUSDC liquidity · total deposit {totalDeposit.toLocaleString("en-US")} mUSDC
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
 
       <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
-        <p className="kicker tracking-[0.12em] uppercase">Live preview — share card</p>
-        <div className="rounded-[28px] bg-ink p-6 text-paper" data-testid="preview">
-          <p className="font-mono text-[12px] text-paper/60">
-            crier · {wallet.publicKey ? shortAddr(wallet.publicKey.toBase58()) : "you"}
-          </p>
-          <p className="display mt-6 text-[40px]">
+        <p className="kicker">Live preview — share card (updates as you type)</p>
+        <div className="rounded-[24px] bg-ink p-7 text-paper" data-testid="preview">
+          <p className="font-mono text-[12px] text-paper/60">crier · {wallet.publicKey ? shortAddr(wallet.publicKey.toBase58()) : "you"}</p>
+          <p className="display mt-8 text-[34px] leading-[1.05]">
             {targetNum > 0 ? headline(asset, direction, targetNum) : `${asset} ${direction} …`}
-            {endTs > now && (
-              <span className="mt-2 block font-mono text-[14px] font-normal tracking-normal text-paper/70" suppressHydrationWarning>
-                by {etDeadline(endTs)}
-              </span>
-            )}
+            {endTs > now && <span suppressHydrationWarning> by {etDeadline(endTs)}</span>}
           </p>
-          <p className="mt-6 font-mono text-[13px] text-paper/70">Opening odds {odds !== null ? `${pct(odds)} YES` : "—"}</p>
-          <p className="mt-2 text-[15px] font-semibold text-accent">Back it or fade it →</p>
+          <p className="mt-8 flex items-center justify-between gap-3 font-mono text-[13px]">
+            <span className="text-accent">Opening odds {odds !== null ? `${pct(odds)} YES` : "—"}</span>
+            <span className="text-paper/80">Back it or fade it →</span>
+          </p>
         </div>
 
-        <dl className="rounded-[24px] border border-ink/15 p-5 text-[15px]">
+        <dl className="rounded-[20px] border border-ink/15 px-5 py-3 text-[15px]">
           {[
-            ["Fair opening price (σ 30d)", oddsBps !== null ? `${oddsBps.toLocaleString("en-US")} bps` : "—"],
-            ["You deposit", `${totalDeposit > 0 ? totalDeposit.toLocaleString("en-US") : 0} mUSDC${rungs.length > 1 ? ` (${rungs.length} calls)` : ""}`],
+            ["Fair opening price (Φ, σ 30d)", oddsBps !== null ? `${oddsBps.toLocaleString("en-US")} bps` : "—"],
+            ["You deposit", `${totalDeposit > 0 ? totalDeposit.toLocaleString("en-US") : 0} mUSDC${rungs.length > 1 ? ` (${rungs.length} × ${liquidityNum || 0})` : ""}`],
             ["Network fees & rent", "Paid by Crier relayer"],
             ["Your fee on every trade", "1% → 80% to you"],
-          ].map(([k, v]) => (
-            <div key={k} className="flex items-baseline justify-between gap-4 border-b border-ink/10 py-2.5 last:border-0">
+            ["Thesis", why?.ok ? `hashed · ${why.text.length} chars` : "none"],
+            ["Ladder", ladder ? `${rungs.length} rungs · step ${ladderStep}%` : "off"],
+          ].map(([k, v], i) => (
+            <div key={k} className={`flex items-baseline justify-between gap-4 py-2 ${i === 4 ? "mt-2 border-t border-ink/10 pt-3" : ""} ${i === 5 ? "border-t border-ink/10" : ""}`}>
               <dt className="text-ink-soft">{k}</dt>
               <dd className="num text-right font-medium">{v}</dd>
             </div>
@@ -649,7 +695,7 @@ export function NewCallForm() {
           type="submit"
           data-testid="create-submit"
           disabled={!canSubmit}
-          className="press flex w-full items-center justify-center gap-2 rounded-2xl bg-accent px-5 py-5 text-[18px] font-semibold text-ink hover:bg-accent-deep disabled:opacity-40"
+          className="press flex w-full items-center justify-center gap-2 rounded-full bg-accent px-5 py-5 text-[18px] font-semibold text-ink hover:bg-accent-deep disabled:opacity-40"
         >
           {busy ??
             pendingButtonLabel(wallet.signer) ??
@@ -672,7 +718,7 @@ export function NewCallForm() {
               type="button"
               data-testid="create-topup"
               onClick={() => void wallet.topUp()}
-              className="press w-full rounded-2xl border border-ink/30 px-5 py-3 text-[15px] font-semibold hover:bg-ink/5"
+              className="press w-full rounded-full border border-ink/30 px-5 py-3 text-[15px] font-semibold hover:bg-ink/5"
             >
               Get devnet test funds
             </button>
@@ -685,11 +731,98 @@ export function NewCallForm() {
   );
 }
 
-export function NewCallHeader() {
+const TRY: [string, string][] = [
+  ["a catalyst", "Catalyst: "],
+  ["a level", "Level: "],
+  ["a flow", "Flow: "],
+];
+
+/** SHA-256 of the cleaned thesis, recomputed 300 ms after typing stops. */
+function useThesisHash(text: string) {
+  const [hex, setHex] = useState<string | null>(null);
+  useEffect(() => {
+    if (!text) return setHex(null);
+    let live = true;
+    const t = setTimeout(() => {
+      void hashThesis(text).then((h) => live && setHex(Array.from(h, (b) => b.toString(16).padStart(2, "0")).join("")));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [text]);
+  return hex;
+}
+
+const groupHash = (hex: string) => `${hex.slice(0, 4)} ${hex.slice(4, 8)} ${hex.slice(8, 12)} … ${hex.slice(-8, -4)} ${hex.slice(-4)}`;
+
+function StepHead({ n, kicker, title, id, accent = false }: { n: string; kicker: string; title: string; id: string; accent?: boolean }) {
   return (
-    <div className="mb-8 md:mb-12">
-      <Kicker n="new">Step 1 of 2 — Write the call</Kicker>
-      <h1 className="display mt-4 text-[80px] md:text-[150px]">Say it.</h1>
+    <div className="flex items-center gap-4 md:gap-5">
+      <span className={`relative grid h-16 w-16 shrink-0 place-items-center md:h-20 md:w-20 ${accent ? "text-accent" : "text-ink"}`}>
+        <Star spikes={14} className="absolute inset-0 h-full w-full" />
+        <span className={`display relative text-[22px] md:text-[26px] ${accent ? "text-ink" : "text-accent"}`}>{n}</span>
+      </span>
+      <div className="min-w-0">
+        <p className="font-mono text-[11px] tracking-[0.12em] text-muted uppercase">{kicker}</p>
+        <h2 id={id} className="display mt-1 text-[40px] md:text-[64px]">
+          {title}
+        </h2>
+      </div>
+    </div>
+  );
+}
+
+/** Characters used, as a ring. */
+function Ring({ used, max }: { used: number; max: number }) {
+  const r = 11;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="flex items-center gap-2 font-mono text-[13px] font-bold">
+      <svg viewBox="0 0 28 28" className="h-7 w-7 -rotate-90" aria-hidden>
+        <circle cx="14" cy="14" r={r} fill="none" stroke="currentColor" strokeOpacity={0.15} strokeWidth={3} />
+        <circle cx="14" cy="14" r={r} fill="none" stroke="currentColor" strokeWidth={3} strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, used / max))} />
+      </svg>
+      {used} / {max}
+    </span>
+  );
+}
+
+/** Live Pyth spot against the target, on one vertical rule, plus the fair opening odds. */
+function Gauge({ asset, spot, target, toGo, odds }: { asset: string; spot: number | null; target: number | null; toGo: number | null; odds: number | null }) {
+  const targetTop = target === null || spot === null || target >= spot;
+  const mark = (label: string, value: string, tone: string, testid?: string) => (
+    <span className="block">
+      <span className={`num block text-[15px] font-bold ${tone}`} data-testid={testid}>
+        {value}
+      </span>
+      <span className="font-mono text-[10px] tracking-[0.12em] text-paper/50 uppercase">{label}</span>
+    </span>
+  );
+  const t = mark("Target", target !== null ? usd(target) : "—", "text-accent");
+  const s = mark("Spot now", spot !== null ? usd(spot) : "Reading the Pyth price…", "text-paper", "spot");
+  return (
+    <div className="rounded-[20px] bg-char p-5">
+      <p className="flex items-center gap-2 font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">
+        <span className="live-dot" aria-hidden /> Live · Pyth {asset}/USD
+      </p>
+      <div className="relative mt-5 grid gap-5 pl-7">
+        <span aria-hidden className="absolute top-2 bottom-6 left-[7px] w-[2px] bg-accent" />
+        <span aria-hidden className={`absolute left-0 h-4 w-4 ${targetTop ? "top-1" : "bottom-5"}`}>
+          <span className="block h-[2px] w-4 translate-y-[6px] bg-accent" />
+        </span>
+        <Star aria-hidden spikes={10} className={`absolute left-0 h-4 w-4 text-paper ${targetTop ? "bottom-5" : "top-1"}`} />
+        {targetTop ? t : s}
+        <span className="num text-[18px] font-semibold">
+          {toGo !== null ? `${toGo >= 0 ? "+" : ""}${toGo.toFixed(1)}% to go` : "…"}
+        </span>
+        {targetTop ? s : t}
+      </div>
+      <div className="mt-5 border-t border-white/10 pt-4">
+        <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Opening odds</p>
+        <p className="display mt-1 text-[48px] text-accent">{odds !== null ? pct(odds) : "—"}</p>
+        <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">YES · fair price</p>
+      </div>
     </div>
   );
 }
