@@ -40,3 +40,24 @@ Caller `5ZpnoB59MNFuWWX1ErwwGSjotH3CSmLhrbUw2tDLvRVR`, follower `4MgaV2hXZGntNWs
 | stake result | – | caller mUSDC +2.000000 (expected 2) |
 | copy_close | [4MMwHKE1W8Fo…](https://explorer.solana.com/tx/4MMwHKE1W8FoGi4LgwonKxHpbDHdUas6tHyKb6mma6aE8bxagEgVU7Ycb6NA5dpkEKuzcEnEbP4jeW5GE3QhhEEb?cluster=devnet) |  |
 | vault result | – | idle 4.346452 returned, follower +4.346452 (1 mUSDC copy won 2.346452) |
+
+## G2 smoke 2026-12-08T04:50:17.153Z
+
+Caller `CrxgYirtbxE87z5r542fkH5R2Tbj1X5N5DV1SkdpnQx4`, follower `7JytnksZ1efakMFY2KsyMbXUBkJHbYfp6DmV4XgNZbJR`, call `95HV2Rm8rXAKAo6bqMNbjDcC5qdAvAXYqjV27c8FkH9X`.
+
+| Step | Tx | Note |
+|---|---|---|
+| fund caller + follower | [4DguU7LezBt8…](https://explorer.solana.com/tx/4DguU7LezBt8tGcaKhY5QBMCzAyrbufX5Q8DM8sEBncCQx6djZzyRS6qn1imG8AQzSjS49kGNaTaCqMjUqcmkq7P?cluster=devnet) |  |
+| copy_open (Back 1/call, deposit 3) | [2nYGtssqvLPS…](https://explorer.solana.com/tx/2nYGtssqvLPS6vFpsKkyDqfd3AepZCCn2QdNxNHGciozrN2cSX1JezToCZtoWkCoz88CrG5QxUStNPFceuAm1g8G?cluster=devnet) | vault DUvHDfe4xBdyaoELKPCEHzsK1nQecV7Q38dumkEg3xun |
+| create_call + liquidity | [2JkFCyccmzMv…](https://explorer.solana.com/tx/2JkFCyccmzMvKma9nkiksWfHZwKXQWX4nwuUEt9nvuM85GEXoszzapBLQsset4tNqReqW3TzYyedhFvmhxY7AjF7?cluster=devnet) | call 95HV2Rm8rXAKAo6bqMNbjDcC5qdAvAXYqjV27c8FkH9X, 4223 bps |
+| stake_on_call 2 mUSDC | [32JygH5t7GtN…](https://explorer.solana.com/tx/32JygH5t7GtNt7dFCnyYzmrT5kYrcHRoMxYHx61smosiPuFJcq8gc3HQZyTayHQpWswcMXmLEgsLZUFxCP1PZuwb?cluster=devnet) |  |
+| copy_execute by a stranger | – | refused (NotCopyExecutor) |
+| copy_execute (by the keeper) | – | position opened by the keeper |
+| check copy | – | trader YES 2.295878, idle 2.000000, open 1 |
+| resolved (by keeper) | – | outcome no |
+| outcome | – | no at 59.50837147 |
+| copy_settle | [5TZc5SnZQXNt…](https://explorer.solana.com/tx/5TZc5SnZQXNt1LPwo4U8zMRhXHu3bvSLTiXofjiGou3knqukXkkotB726xmCKbWXKZfXeSEE9vBQSVTDafa1faDb?cluster=devnet) |  |
+| settle_stake | [3ZnEm9CgYpgu…](https://explorer.solana.com/tx/3ZnEm9CgYpguX2z5DjZao58UX9A46BS2L5mDhueYzJ9yHDfJ3GCjr2fLvThjih5o4NjJzL8RH1VwiEsuAcHj3pUV?cluster=devnet) |  |
+| stake result | – | caller mUSDC +0.000000 (expected 0) |
+| copy_close | [2q12ydh4Ge42…](https://explorer.solana.com/tx/2q12ydh4Ge42U5FKYnZFLZb9KY7i35tPE9JMhPHcXBG3nKz8DXq6tmM7vG6PXNLFnb1UDGUR1parnUsj4LH1YG97?cluster=devnet) |  |
+| vault result | – | idle 2.000000 returned, follower +2.000000 (1 mUSDC copy lost) |
