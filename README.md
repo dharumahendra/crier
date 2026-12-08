@@ -42,7 +42,7 @@ Resolving a market from Pyth is the easy part; the point of Crier is the person 
 | **Skin in the game** | The caller can lock mUSDC on their own call within 10 minutes of creating it (`crier::stake_on_call`). It comes back if the call hits; if it misses, it goes to the treasury. The keeper settles it permissionlessly. | call page |
 | **Copy-back vaults** | A follower funds a vault per caller with rules `{amount per call, max open, back or fade}`. When that caller posts a call, the keeper runs `crier::copy_execute`, which swaps on pm-AMM with the vault's PDA as the trader. Winnings return to the vault on settle; the follower can pause or withdraw at any time. | caller profile, `/me` |
 | **Follow** | Follow callers and filter the live board to them. | everywhere |
-| **Thesis and takes** | The caller's reasoning on the call, and short signed replies from traders. | call page |
+| **Thesis and takes** | The caller's reasoning, whose SHA-256 is signed into the call account at creation, so the text shown can be checked and never edited. Short signed replies from traders, labelled with the side they hold. | call page |
 | **Ladder calls** | One form posts 2–4 calls on the same asset and expiry at different targets, shown as a price ladder. | `/new` |
 | **Portfolio and Claim all** | Every position, P&L from cost basis, and one tap to claim every win. | `/me` |
 | **Trade tape and season** | Live trades across all calls; a weekly league for callers. | `/`, `/season` |
@@ -88,7 +88,6 @@ Method: `app/e2e/perf.spec.ts`. UAT findings and fixes: [`docs/uat.md`](docs/uat
 ## Next (not in this submission)
 
 - **Stake bonus:** today a hit returns the stake and a miss forfeits it; paying a hit caller a bonus from the forfeited pool needs an economic design first.
-- **Thesis on-chain:** store a hash of the caller's reasoning with the call, so the text cannot be edited after the fact. Needs a new account version; left out to avoid migrating live calls before the deadline.
 - **Blinks:** Back/Fade straight from a post on X. The action endpoints are simple, but the public Blinks registry (dial.to) was unreachable during the hackathon, so it could not be demoed.
 - **More assets** as devnet Pyth feeds update often enough; mainnet only with legal advice and geofencing.
 
