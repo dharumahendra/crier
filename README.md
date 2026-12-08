@@ -26,9 +26,9 @@ anyone / keeper ──after end──▶ crier::resolve_call ── reads Pyth P
 winners ──▶ pm_amm::claim_winnings        caller ──▶ crier::withdraw_fees (80% caller / 20% treasury)
 ```
 
-- **Program `crier`** (Anchor, `programs/crier`): one PDA per caller is the pm-AMM `market.authority`, so only the program can resolve, and creator fees land in an account the program controls. Resolution reads the Pyth sponsor price account and accepts only a price published inside `[end_ts, end_ts + max_publish_delay]`. Nobody can submit an outcome. Missed windows go stale and are settled by the admin, publicly labelled and not counted on the record.
+- **Program `crier`** (Anchor, `programs/crier`): one PDA per caller is the pm-AMM `market.authority`, so only the program can resolve, and creator fees land in an account the program controls. Resolution reads the Pyth sponsor price account and accepts only a price published inside `[end_ts, end_ts + max_publish_delay]`. Nobody can submit an outcome. If that window is missed, anyone settles the call later with `resolve_call_exact`: it takes a Wormhole-verified Pyth update posted through the Pyth Receiver and accepts it only if `prev_publish_time < end_ts <= publish_time`, which exactly one price satisfies. There is no admin resolution.
 - **App** (`app/`, Next.js): burner wallet (no extension, funded on the first tap) or Solflare / Phantom / Backpack; Back / Fade / sell / claim; call creation through a relayer that signs only an allowlisted transaction shape; share cards; caller profiles; leaderboard; traction page from chain data.
-- **Keeper** (`keeper/`): resolves each call as soon as the Pyth account publishes inside its window, marks stale calls, posts a "house" call every few hours so there is always something live, and cranks the vaults (`copy_execute`, `copy_settle`, `settle_stake`). Every crank is permissionless; the keeper only pays the fee.
+- **Keeper** (`keeper/`): resolves each call as soon as the Pyth account publishes inside its window, marks stale calls, posts a "house" call every few hours so there is always something live, and cranks the vaults (`copy_execute`, `copy_settle`, `settle_stake`). Resolution and settlement are permissionless. `copy_execute` is the one exception: only the keeper named in the config, or the vault's own follower, may run it, so nobody can wrap a copy between their own buy and sell.
 - **Notifier** (`notifier/`): Telegram alerts for followed callers' new calls, calls ending, and wins to claim. It holds no Solana key.
 - **Core** (`packages/core`): transaction builders, accrual-aware quotes (mirrors pm-AMM's `compute_accrual`), decoders, relayer allowlist, trade parser. Shared by app, keeper and scripts.
 
@@ -52,7 +52,8 @@ Resolving a market from Pyth is the easy part; the point of Crier is the person 
 ```
 caller ──stake_on_call──▶ stake PDA ["stake", call] ──after resolve──▶ settle_stake: hit → caller, miss → treasury
 follower ──copy_open / copy_deposit──▶ vault PDA ["copy", follower, caller]
-keeper ──copy_execute(call)──▶ trader PDA signs pm_amm::swap (min output enforced, 5% slippage cap)
+keeper ──copy_execute(call, min_output)──▶ trader PDA signs pm_amm::swap
+                                           min_output = keeper's exact quote − 1%, never below opening price + 5%
 keeper ──copy_settle──▶ pm_amm::claim_winnings into the vault; rent goes back to whoever paid it
 follower ──copy_withdraw / copy_close──▶ mUSDC back to the follower
 ```

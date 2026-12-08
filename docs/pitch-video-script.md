@@ -27,7 +27,7 @@ A follower taps the link and sees the live Pyth price against the target, the od
 
 A skeptic thinks the caller is wrong. Instead of arguing in the replies, they Fade it. Every trade moves the odds, so the price becomes the crowd's live verdict on the call. Anyone can sell before expiry.
 
-At expiry, Crier's program reads a Pyth price published in a short window right after the deadline, straight from the chain. Crier's keeper usually does it within minutes, but anyone can press Resolve. No admin picks the winner, and the caller can't change it. If Pyth publishes no price in time, the call is marked stale and never counts toward the record.
+At expiry, Crier's program reads a Pyth price published in a short window right after the deadline, straight from the chain. Crier's keeper usually does it within minutes, but anyone can press Resolve. No admin picks the winner, and the caller can't change it. If the feed misses the window, anyone can settle it later from the first Pyth price after the deadline, proven on-chain.
 
 Winners claim one mUSDC per winning token.
 

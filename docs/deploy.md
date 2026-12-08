@@ -71,7 +71,10 @@ Project `crier-project`, service `@crier/keeper`, root directory = repo root.
 - Open `/stats` and a call page; check the devnet banner and disclaimer.
 - Paste a call link into Telegram or X to check the share card.
 - Watch the keeper log for `resolve_ok` after the next call ends.
-- Missed windows: `scripts/admin-resolve-stale.ts` (dry run first, then `--apply`), logged in `docs/stale-log.md`.
+- Missed windows: no admin step. With `PYTH_API_KEY` set on the keeper, it posts the first Pyth update after `end_ts` (Benchmarks, then Hermes; `Authorization: Bearer`) through the Pyth Receiver and calls `resolve_call_exact`. `scripts/missed-calls.ts` lists calls waiting for it.
+- Copy keeper: `config.keeper` must equal the keeper wallet, or copies pause (`vault_copies_paused reason=not_config_keeper`). Set with `CRIER_KEYPAIR=<admin> pnpm tsx scripts/set-keeper.ts <keeper pubkey>`.
+- Drip SOL: `/api/drip` stops below 0.2 SOL in the drip wallet (`7JZe…3E`). Top it up from the dev wallet; the keeper refills only its mUSDC.
+- Upgrades: run `scripts/wsl-predeploy-check.sh <name>` first (size vs program space, live binary dumped to `~/crier-backup/` for rollback).
 
 ## SOL runway (measured 2026-12-06 from on-chain history)
 

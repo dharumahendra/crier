@@ -34,7 +34,7 @@ The caller never owns their market. Crier's program does, through a per-caller P
 
 No Hermes, no API key, no keeper permission. Crier runs a keeper that resolves within seconds, but the Resolve button on every call page does the same thing for anyone.
 
-If Pyth publishes nothing in the window, the call goes stale after 24 hours and an admin settles it from the nearest public price. Those calls carry a public "admin-settled" label and don't count toward the caller's record.
+If the sponsor feed publishes nothing in the window, nobody decides by hand. Anyone can post the signed Pyth update for that moment through the Pyth Receiver. The program accepts it only if it is the first Pyth price at or after the deadline, so exactly one price qualifies. The call then counts like any other.
 
 ## How the caller gets paid
 
