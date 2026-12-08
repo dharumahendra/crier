@@ -4,7 +4,7 @@
 
 Someone posts "SOL above $60 by 4pm Friday". On Crier that call is a [pm-AMM](https://github.com/sparkfun-labs/pm-amm) market of its own. Followers **Back** it (buy YES) or **Fade** it (buy NO). When time runs out, anyone can settle it with the first Pyth price published after the deadline, verified on Solana. The caller earns 1% of everything traded on their call, and the result goes on a public, on-chain record.
 
-**Live (devnet): https://crier-sol.vercel.app**
+**Live (devnet): https://crier.trade**
 
 > Solana **devnet** only. Test tokens (mUSDC), no real money. Built for the Solana Foundation *Perps and Prediction Markets* hackathon.
 
@@ -47,7 +47,7 @@ Resolving a market from Pyth is the easy part; the point of Crier is the person 
 | **If you had copied** | Each profile simulates backing every call of that caller at its opening odds over 7d / 30d / all time, so a follower sees the record in mUSDC before opening a vault. | `/u/<caller>` |
 | **Portfolio and Claim all** | Every position, P&L from cost basis, and one tap to claim every win, with a retry for any claim that fails. | `/me` |
 | **Telegram alerts** | Linked from `/me`; cards with buttons for calls you hold or callers you follow. | `@crier_trade_bot` |
-| **Trade tape and season** | Live trades across all calls; a weekly league for callers and traders with a test-mUSDC prize pool. | `/`, `/season`, `/callers` |
+| **Recent trades and season** | The latest trades on each call; a weekly league for callers and traders with a test-mUSDC prize pool. | call page, `/season`, `/callers` |
 
 ## How the vaults work on-chain
 
@@ -86,7 +86,7 @@ Assets: SOL and BTC (the devnet sponsor feeds that update often enough for a liv
 | Open a shared link with no wallet → trade button usable | same | median 8.3 s (includes devnet funding) |
 | Click Back → confirmed (20 trades) | Pixel 7 | p50 0.99 s, p95 3.56 s |
 
-Method: `app/e2e/perf.spec.ts`. UAT findings and fixes: [`docs/uat.md`](docs/uat.md). Live traction: [`/stats`](https://crier-sol.vercel.app/stats).
+Method: `app/e2e/perf.spec.ts`. UAT findings and fixes: [`docs/uat.md`](docs/uat.md). Live traction: [`/stats`](https://crier.trade/stats).
 
 ## Next (not in this submission)
 

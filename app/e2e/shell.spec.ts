@@ -12,6 +12,7 @@ for (const path of ["/", "/new", "/stats", "/callers"]) {
 
 // TC-W01: a fresh browser gets a funded burner, balances shown.
 test("TC-W01 burner is created and funded", async ({ page }) => {
+  test.skip(!!process.env.E2E_STORAGE_STATE, "a pre-funded burner is already in storage, so no new one is created");
   page.on("console", (m) => {
     if (m.type() === "error" || m.type() === "warning") console.log(`[browser ${m.type()}] ${m.text().slice(0, 200)}`);
   });

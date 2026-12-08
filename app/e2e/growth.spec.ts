@@ -63,9 +63,10 @@ test("A1 portfolio empty, then lists a new position", async ({ page }, info) => 
   await page.getByTestId("wallet-chip").filter({ visible: true }).click();
   await page.getByTestId("portfolio-link").click();
   await expect(page).toHaveURL(/\/me$/);
-  const row = page.getByTestId("position-row").filter({ hasText: headline });
+  // Page 07: the headline link carries the testid; side, size and value sit in the same list row.
+  const row = page.locator("li").filter({ has: page.getByTestId("position-row").filter({ hasText: headline }) });
   await expect(row).toBeVisible({ timeout: 60_000 });
-  await expect(row).toContainText("YES");
+  await expect(row).toContainText("BACK");
   await expect(row).toContainText("≈");
   // A1 stage 2: P&L from the wallet's own swaps (F3 index); a fresh Back is slightly negative after fees.
   await expect(row.getByTestId("position-pnl")).toHaveText(/^[+−]?\d+\.\d\d$/, { timeout: 60_000 });
@@ -114,7 +115,7 @@ test("B4 thesis on a new call, and a take", async ({ page }, info) => {
   await page.getByTestId("take-post").click();
   const posted = page.getByTestId("take").filter({ hasText: take });
   await expect(posted).toBeVisible({ timeout: 30_000 });
-  await expect(posted).toContainText("caller");
+  await expect(posted).toContainText(/caller/i);
   await expect(posted).toContainText("you");
 
   // Links are refused before anything is stored.
@@ -203,7 +204,8 @@ test("D1 season page", async ({ page }) => {
   await expect(page.getByTestId("season-clock").first()).toContainText(/\d+\s*d/);
   await expect(page.getByTestId("season-callers").or(page.getByText("No callers qualify yet this week."))).toBeVisible();
   await page.getByRole("tab", { name: "Traders" }).click();
-  await expect(page.getByTestId("season-traders").or(page.getByText("No traders qualify yet this week."))).toBeVisible();
+  // With three or fewer traders the podium holds them all and the board below it is empty (zero height on phones).
+  await expect(page.getByTestId("season-traders").or(page.getByText("No traders qualify yet this week."))).toBeAttached();
   await expect(page.getByRole("region", { name: "Rules" })).toContainText("no real value");
 });
 
@@ -216,5 +218,7 @@ test("B2 record card image", async ({ page, request }) => {
   const r = await request.get(href!);
   expect(r.status()).toBe(200);
   expect(r.headers()["content-type"]).toContain("image/png");
+  // The share links sit in a popover behind "Share record".
+  await page.getByRole("button", { name: "Share record" }).click();
   await expect(page.getByTestId("record-share").getByRole("link", { name: "Post on X" })).toHaveAttribute("href", /x\.com\/intent\/post/);
 });
