@@ -2,7 +2,7 @@
 
 **Every crypto price call becomes its own prediction market.**
 
-Someone posts "SOL above $60 by 4pm Friday". On Crier that call is a [pm-AMM](https://github.com/sparkfun-labs/pm-amm) market of its own. Followers **Back** it (buy YES) or **Fade** it (buy NO). When time runs out, anyone can settle it from the Pyth price account on Solana. The caller earns 1% of everything traded on their call, and the result goes on a public, on-chain record.
+Someone posts "SOL above $60 by 4pm Friday". On Crier that call is a [pm-AMM](https://github.com/sparkfun-labs/pm-amm) market of its own. Followers **Back** it (buy YES) or **Fade** it (buy NO). When time runs out, anyone can settle it with the first Pyth price published after the deadline, verified on Solana. The caller earns 1% of everything traded on their call, and the result goes on a public, on-chain record.
 
 **Live (devnet): https://crier-sol.vercel.app**
 
@@ -22,14 +22,14 @@ Crypto Twitter and Telegram run on price calls, and nobody keeps score. Callers 
 caller ──/new──▶ relayer (pays rent) ──▶ crier::create_call ──CPI──▶ pm_amm::initialize_market
                                                │                       + deposit_liquidity (caller)
 followers ──Back/Fade──▶ pm_amm::swap ─────────┘   2% fee: 1% pm-AMM DAO, 1% caller (via PDA)
-anyone / keeper ──after end──▶ crier::resolve_call ── reads Pyth PriceUpdateV2 ──CPI──▶ pm_amm::resolve_market
+anyone / keeper ──after end──▶ crier::resolve_call_exact ── verified Pyth PriceUpdateV2 ──CPI──▶ pm_amm::resolve_market
 winners ──▶ pm_amm::claim_winnings        caller ──▶ crier::withdraw_fees (80% caller / 20% treasury)
 ```
 
-- **Program `crier`** (Anchor, `programs/crier`): one PDA per caller is the pm-AMM `market.authority`, so only the program can resolve, and creator fees land in an account the program controls. Resolution reads the Pyth sponsor price account and accepts only a price published inside `[end_ts, end_ts + max_publish_delay]`. Nobody can submit an outcome. If that window is missed, anyone settles the call later with `resolve_call_exact`: it takes a Wormhole-verified Pyth update posted through the Pyth Receiver and accepts it only if `prev_publish_time < end_ts <= publish_time`, which exactly one price satisfies. There is no admin resolution.
+- **Program `crier`** (Anchor, `programs/crier`): one PDA per caller is the pm-AMM `market.authority`, so only the program can resolve, and creator fees land in an account the program controls. Resolution uses `resolve_call_exact`: it takes a fully verified Pyth `PriceUpdateV2` posted through the Pyth Receiver (`rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ`) for the call's feed and accepts it only if `prev_publish_time < end_ts <= publish_time`, which exactly one price satisfies. Nobody can submit an outcome and there is no admin resolution. On devnet the config sets `exact_only`, which closes the older path that read the sponsor price account inside a short window after the deadline.
 - **App** (`app/`, Next.js): burner wallet (no extension, funded on the first tap) or Solflare / Phantom / Backpack; Back / Fade / sell / claim; call creation through a relayer that signs only an allowlisted transaction shape; share cards; caller profiles; leaderboard; traction page from chain data.
-- **Keeper** (`keeper/`): resolves each call as soon as the Pyth account publishes inside its window, marks stale calls, posts a "house" call every few hours so there is always something live, and cranks the vaults (`copy_execute`, `copy_settle`, `settle_stake`). Resolution and settlement are permissionless. `copy_execute` is the one exception: only the keeper named in the config, or the vault's own follower, may run it, so nobody can wrap a copy between their own buy and sell.
-- **Notifier** (`notifier/`): Telegram alerts for followed callers' new calls, calls ending, and wins to claim. It holds no Solana key.
+- **Keeper** (`keeper/`): fetches the first Pyth update after each deadline from Pyth Benchmarks/Hermes, posts it through the Pyth Receiver and calls `resolve_call_exact` (anyone with a Pyth API key can do the same), posts a "house" call every few hours so there is always something live, and cranks the vaults (`copy_execute`, `copy_settle`, `settle_stake`). Resolution and settlement are permissionless. `copy_execute` is the one exception: only the keeper named in the config, or the vault's own follower, may run it, so nobody can wrap a copy between their own buy and sell.
+- **Notifier** (`notifier/`, bot [@crier_trade_bot](https://t.me/crier_trade_bot)): Telegram cards for followed callers' new calls, calls ending, and settled RIGHT / WRONG with Claim now / Open call buttons; Mute 24h and Unlink from the chat. A wallet links with a signed one-time code from `/me`. It holds no Solana key.
 - **Core** (`packages/core`): transaction builders, accrual-aware quotes (mirrors pm-AMM's `compute_accrual`), decoders, relayer allowlist, trade parser. Shared by app, keeper and scripts.
 
 ## The social layer
@@ -42,10 +42,12 @@ Resolving a market from Pyth is the easy part; the point of Crier is the person 
 | **Skin in the game** | The caller can lock mUSDC on their own call within 10 minutes of creating it (`crier::stake_on_call`). It comes back if the call hits; if it misses, it goes to the treasury. The keeper settles it permissionlessly. | call page |
 | **Copy-back vaults** | A follower funds a vault per caller with rules `{amount per call, max open, back or fade}`. When that caller posts a call, the keeper runs `crier::copy_execute`, which swaps on pm-AMM with the vault's PDA as the trader. Winnings return to the vault on settle; the follower can pause or withdraw at any time. | caller profile, `/me` |
 | **Follow** | Follow callers and filter the live board to them. | everywhere |
-| **Thesis and takes** | The caller's reasoning, whose SHA-256 is signed into the call account at creation, so the text shown can be checked and never edited. Short signed replies from traders, labelled with the side they hold. | call page |
+| **Thesis and takes** | The caller's reasoning, whose SHA-256 is signed into the call account at creation, so the text shown can be checked and never edited (the page shows "matches the on-chain hash"). Short signed replies from traders, labelled with the side they hold, with Agree / Disagree votes and Top / New / Backers / Faders tabs. | `/new`, call page |
 | **Ladder calls** | One form posts 2–4 calls on the same asset and expiry at different targets, shown as a price ladder. | `/new` |
-| **Portfolio and Claim all** | Every position, P&L from cost basis, and one tap to claim every win. | `/me` |
-| **Trade tape and season** | Live trades across all calls; a weekly league for callers. | `/`, `/season` |
+| **If you had copied** | Each profile simulates backing every call of that caller at its opening odds over 7d / 30d / all time, so a follower sees the record in mUSDC before opening a vault. | `/u/<caller>` |
+| **Portfolio and Claim all** | Every position, P&L from cost basis, and one tap to claim every win, with a retry for any claim that fails. | `/me` |
+| **Telegram alerts** | Linked from `/me`; cards with buttons for calls you hold or callers you follow. | `@crier_trade_bot` |
+| **Trade tape and season** | Live trades across all calls; a weekly league for callers and traders with a test-mUSDC prize pool. | `/`, `/season`, `/callers` |
 
 ## How the vaults work on-chain
 
@@ -74,7 +76,7 @@ Every call is a new market: a mint pair, a vault, metadata and a liquidity depos
 | Pyth SOL/USD account | `7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE` |
 | Pyth BTC/USD account | `4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo` |
 
-Assets: SOL and BTC (the devnet sponsor feeds that update often enough to settle within a 75 s / 150 s window).
+Assets: SOL and BTC (the devnet sponsor feeds that update often enough for a live price on every page).
 
 ## Measured (production, 6 Dec 2026)
 
@@ -91,11 +93,12 @@ Method: `app/e2e/perf.spec.ts`. UAT findings and fixes: [`docs/uat.md`](docs/uat
 - **Stake bonus:** today a hit returns the stake and a miss forfeits it; paying a hit caller a bonus from the forfeited pool needs an economic design first.
 - **Blinks:** Back/Fade straight from a post on X. The action endpoints are simple, but the public Blinks registry (dial.to) was unreachable during the hackathon, so it could not be demoed.
 - **More assets** as devnet Pyth feeds update often enough; mainnet only with legal advice and geofencing.
+- **More Telegram events:** copy filled / skipped and season reminders need event sources the notifier does not have yet.
 
 ## Sponsors and integrations
 
 - **pm-AMM** (PREDICTSpark): every call is a pm-AMM market; Crier is its `authority` through a PDA and routes the creator fee to the caller.
-- **Pyth**: settlement from the on-chain sponsor price accounts (no Hermes, no off-chain oracle).
+- **Pyth**: settlement from a verified Pyth price update (Benchmarks/Hermes, posted through the Pyth Receiver and checked by the program); the sponsor price accounts give the live price on every page.
 - **Solflare**: Wallet Standard connect and an "Open in Solflare" deeplink on every call for mobile.
 - **Phoenix**: the live Phoenix perp mark price next to the Pyth price on every call, plus a "Trade SOL perps on Phoenix" link with open interest and max leverage, behind a clear mainnet warning. A hedge hint sizes the Phoenix perp that offsets the visitor's position (option delta from the Pyth price and time left); there is no atomic hedge, since Crier is on devnet and Phoenix on mainnet.
 - **RPC**: any devnet RPC; a keyed provider such as Helius is recommended for the server (`RPC_URL`).
