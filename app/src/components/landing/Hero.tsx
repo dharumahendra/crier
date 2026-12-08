@@ -8,6 +8,7 @@ import { ArrowUpRight, Star } from "@/components/ui";
 import type { LivePrice } from "@/components/hooks";
 import type { CallerRow } from "@/lib/season";
 import { initials, sparkPath, type Point } from "./data";
+import { CARD_MAX_W, CARD_MIN_W, RAIL_GAP, archAt, ringGeometry, ringX } from "./ring";
 
 const pctOf = (p: number) => `${Math.round(p * 100)}%`;
 const day = (ts: number) =>
@@ -21,17 +22,7 @@ const day = (ts: number) =>
     })
     .replace(",", "");
 
-/** Cards sit on a shallow arch: outer ones higher and taller, inner ones lower. */
-const ARCH = [
-  { lift: 0, h: 256 },
-  { lift: 17, h: 221 },
-  { lift: 32, h: 192 },
-  { lift: 40, h: 176 },
-  { lift: 40, h: 176 },
-  { lift: 32, h: 192 },
-  { lift: 17, h: 221 },
-  { lift: 0, h: 256 },
-];
+const RAIL_TOP = 12; // room for the hover lift
 
 function Card({
   i,
@@ -46,12 +37,9 @@ function Card({
   children: ReactNode;
   label?: string;
 }) {
-  const style = {
-    "--lift": `${ARCH[i].lift}px`,
-    height: ARCH[i].h,
-    animationDelay: `${380 + Math.abs(i - 3.5) * 90}ms`,
-  } as CSSProperties;
-  const cls = `hero-card relative flex w-[164px] shrink-0 snap-center flex-col overflow-hidden rounded-[22px] p-4 ${className}`;
+  // Size and place come from the rail slot around the card (see useRingRail).
+  const style = { animationDelay: `${380 + Math.abs(i - 3.5) * 90}ms` } as CSSProperties;
+  const cls = `hero-card relative flex h-full w-full flex-col overflow-hidden rounded-[22px] p-4 ${className}`;
   return href ? (
     <Link href={href} aria-label={label} className={cls} style={style}>
       {children}
@@ -78,80 +66,172 @@ export interface HeroProps {
   now: number;
 }
 
-const RAIL_GAP = 18;
-
 /**
- * The card rail scrolls sideways at every width: touch and trackpads natively, a mouse by
- * dragging. The cards are rendered three times and the rail jumps by one set when it nears
- * either end, so it never runs out. A drag that moved the rail does not count as a click.
+ * The card rail is a ring: each card exists once, and turning the rail moves every card
+ * the same way while the one leaving one end comes back in at the other (out of sight,
+ * see ringGeometry). Mouse and touch drag it (a vertical swipe still scrolls the page), a
+ * trackpad turns it with sideways scrolling, arrow keys step it. On release it glides on
+ * with the flick and settles on the rest arch. Positions are written straight to the
+ * slots' styles, one frame at a time, without re-rendering React. A drag that moved the
+ * rail does not count as a click.
  */
-function useDragRail() {
+function useRingRail(count: number) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const set = () =>
-      ((el.firstElementChild?.firstElementChild as HTMLElement | null)
-        ?.offsetWidth ?? 0) + RAIL_GAP;
-    el.scrollLeft = set() + (set() - RAIL_GAP - el.clientWidth) / 2;
-    let start: { x: number; left: number } | null = null;
-    const wrap = () => {
-      const w = set();
-      if (w <= RAIL_GAP) return;
-      const shift =
-        el.scrollLeft < w * 0.5 ? w : el.scrollLeft > w * 1.5 ? -w : 0;
-      if (!shift) return;
-      el.scrollLeft += shift;
-      if (start) start.left += shift;
+    const slots = Array.from(el.children) as HTMLElement[];
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let { s, w } = ringGeometry(el.clientWidth);
+    let offset = 0;
+    let target: number | null = null;
+    let raf = 0;
+    let last = 0;
+
+    const render = () => {
+      slots.forEach((slot, i) => {
+        const x = ringX(i, count, offset, s);
+        const { lift, h } = archAt(x / s);
+        slot.style.transform = `translate3d(${x - w / 2}px, ${lift}px, 0)`;
+        slot.style.width = `${w}px`;
+        slot.style.height = `${h}px`;
+      });
     };
-    let moved = false;
+    const tick = (t: number) => {
+      const dt = last ? Math.min(48, t - last) : 16;
+      last = t;
+      if (target !== null) {
+        const d = target - offset;
+        if (reduce || Math.abs(d) < 0.25) {
+          offset = target;
+          target = null;
+          const len = count * s;
+          offset = ((offset % len) + len) % len; // keep the number small; same picture
+        } else {
+          offset += d * (1 - Math.exp(-dt / 120));
+        }
+      }
+      render();
+      raf = target !== null ? requestAnimationFrame(tick) : 0;
+      if (!raf) last = 0;
+    };
+    const glideTo = (to: number) => {
+      target = to;
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    const halt = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      last = 0;
+      target = null;
+    };
+    // Rest positions are whole slots: the arch is then symmetric, as designed.
+    const settle = (velocity = 0) => {
+      const fling = Math.max(-3 * s, Math.min(3 * s, velocity * 280));
+      glideTo(Math.round((offset + fling) / s) * s);
+    };
+
+    let drag: { id: number; x0: number; x: number; t: number; v: number; moved: boolean } | null = null;
+    let swallowClick = false;
     const down = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" || e.button !== 0) return;
-      start = { x: e.clientX, left: el.scrollLeft };
-      moved = false;
+      if (e.button !== 0) return;
+      halt();
+      drag = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, moved: false };
+      swallowClick = false;
     };
     const move = (e: PointerEvent) => {
-      if (!start) return;
-      const dx = e.clientX - start.x;
-      if (!moved && Math.abs(dx) < 6) return;
-      if (!moved) {
-        moved = true;
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved) {
+        if (Math.abs(e.clientX - drag.x0) < 6) return;
+        drag.moved = true;
+        swallowClick = true;
         el.setPointerCapture(e.pointerId);
         el.dataset.dragging = "1";
       }
-      el.scrollLeft = start.left - dx;
+      const dx = e.clientX - drag.x;
+      const dt = Math.max(1, e.timeStamp - drag.t);
+      offset -= dx;
+      drag.v = 0.7 * (-dx / dt) + 0.3 * drag.v;
+      drag.x = e.clientX;
+      drag.t = e.timeStamp;
+      render();
     };
     const up = (e: PointerEvent) => {
-      if (!start) return;
-      start = null;
-      if (el.hasPointerCapture(e.pointerId))
-        el.releasePointerCapture(e.pointerId);
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       delete el.dataset.dragging;
+      // A finger that stopped before lifting carries no fling.
+      if (d.moved) settle(e.type === "pointerup" && e.timeStamp - d.t < 80 ? d.v : 0);
     };
     const click = (e: MouseEvent) => {
-      if (!moved) return;
+      if (!swallowClick) return;
       e.preventDefault();
       e.stopPropagation();
-      moved = false;
+      swallowClick = false;
+    };
+    let wheelStop = 0;
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // vertical: let the page scroll
+      e.preventDefault();
+      halt();
+      offset += e.deltaX;
+      render();
+      window.clearTimeout(wheelStop);
+      wheelStop = window.setTimeout(() => settle(), 140);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const from = Math.round((target ?? offset) / s) * s;
+      glideTo(from + (e.key === "ArrowRight" ? s : -s));
+    };
+    // Keyboard focus on a card near or past the edge turns it to the centre.
+    const focus = (e: FocusEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.matches(":focus-visible")) return;
+      const i = slots.findIndex((slot) => slot.contains(t));
+      if (i < 0) return;
+      const x = ringX(i, count, target ?? offset, s);
+      if (Math.abs(x) > el.clientWidth / 2 - w) glideTo((target ?? offset) + x);
     };
     const noGhost = (e: DragEvent) => e.preventDefault(); // links and images would start a native drag
-    el.addEventListener("scroll", wrap, { passive: true });
+    const resize = new ResizeObserver(() => {
+      const prev = s;
+      ({ s, w } = ringGeometry(el.clientWidth));
+      // Same turn in slots, new pitch.
+      offset *= s / prev;
+      if (target !== null) target *= s / prev;
+      render();
+    });
+
+    render();
+    resize.observe(el);
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
     el.addEventListener("click", click, true);
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("keydown", key);
+    el.addEventListener("focusin", focus);
     el.addEventListener("dragstart", noGhost);
     return () => {
-      el.removeEventListener("scroll", wrap);
+      halt();
+      window.clearTimeout(wheelStop);
+      resize.disconnect();
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
       el.removeEventListener("click", click, true);
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("keydown", key);
+      el.removeEventListener("focusin", focus);
       el.removeEventListener("dragstart", noGhost);
     };
-  }, []);
+  }, [count]);
   return ref;
 }
 
@@ -167,7 +247,7 @@ export function Hero({
   traders,
   now,
 }: HeroProps) {
-  const rail = useDragRail();
+  const rail = useRingRail(8);
   const spark = btcHistory ? sparkPath(btcHistory.slice(-60), 120, 46) : null;
   const yes = featured?.yesPrice ?? 0.5;
   const win = settled
@@ -177,10 +257,10 @@ export function Hero({
     : null;
   const span = next ? Math.max(1, next.endTs - next.createdTs) : 1;
 
-  // Rendered three times in the rail; see useDragRail.
-  const cards = (
-    <>
+  // One of each, placed on the ring by useRingRail.
+  const cards = [
       <Card
+        key={0}
         i={0}
         className="bg-accent text-ink"
         href={featured ? `/c/${featured.address}` : "/new"}
@@ -199,8 +279,9 @@ export function Hero({
             ? `${featured.direction} · ${day(featured.endTs)}`
             : "Above · by Friday"}
         </p>
-      </Card>
+      </Card>,
       <Card
+        key={1}
         i={1}
         className="bg-char text-paper"
         href={second ? `/c/${second.address}` : "/#live"}
@@ -239,8 +320,9 @@ export function Hero({
             Calls show up here live.
           </p>
         )}
-      </Card>
+      </Card>,
       <Card
+        key={2}
         i={2}
         className="bg-paper text-ink"
         href="/new"
@@ -279,8 +361,9 @@ export function Hero({
         <p className={`${tag} mt-2 text-muted`} suppressHydrationWarning>
           Pyth · {btc ? `${Math.max(0, now - btc.publishTime)}s ago` : "…"}
         </p>
-      </Card>
+      </Card>,
       <Card
+        key={3}
         i={3}
         className="bg-fade text-ink"
         href={quote ? `/c/${quote.call}` : "/new"}
@@ -293,8 +376,9 @@ export function Hero({
         <p className="mt-3 truncate font-mono text-[10px] tracking-[0.1em]">
           — {quote ? callerName(quote.caller) : "how calls start"}
         </p>
-      </Card>
+      </Card>,
       <Card
+        key={4}
         i={4}
         className="bg-char text-paper"
         href={settled ? `/c/${settled.address}` : "/#settlement"}
@@ -316,8 +400,9 @@ export function Hero({
             ? `${settled.headline} · winners' payoff at open`
             : "Pyth price after the deadline"}
         </p>
-      </Card>
+      </Card>,
       <Card
+        key={5}
         i={5}
         className="bg-accent text-ink"
         href={season.top ? `/u/${season.top.caller}` : "/season"}
@@ -341,8 +426,10 @@ export function Hero({
             ? `Edge ${season.top.edgePts >= 0 ? "+" : "−"}${Math.abs(season.top.edgePts).toFixed(1)} pts`
             : "3 settled calls to rank"}
         </p>
-      </Card>
-      <Card i={6} className="bg-paper text-ink">
+      </Card>,
+      <Card
+        key={6}
+        i={6} className="bg-paper text-ink">
         <p className="display text-left text-[22px] leading-[1.02] tracking-[-0.05em]">
           Back it or fade it?
         </p>
@@ -360,8 +447,9 @@ export function Hero({
             ↓ Fade {pctOf(1 - yes)}
           </Link>
         </div>
-      </Card>
+      </Card>,
       <Card
+        key={7}
         i={7}
         className="border border-white/10 bg-char text-paper"
         href={next ? `/c/${next.address}` : "/#live"}
@@ -382,9 +470,8 @@ export function Hero({
             }}
           />
         </div>
-      </Card>
-    </>
-  );
+      </Card>,
+  ];
 
   return (
     <section
@@ -449,24 +536,38 @@ export function Hero({
         </svg>
       </div>
 
-      {/* Card rail: opens centred, scrolls sideways (swipe, trackpad or drag). */}
+      {/* Card ring: drag, swipe, trackpad or arrow keys turn it; see useRingRail. Before
+          hydration the CSS variables place the cards where the hook will put them. */}
       <div
         ref={rail}
-        aria-label="Highlights, scroll sideways"
-        className="no-scrollbar relative mt-10 cursor-grab touch-pan-x touch-pan-y overflow-x-auto overscroll-x-contain select-none max-md:snap-x max-md:snap-mandatory data-[dragging]:cursor-grabbing"
+        aria-label="Highlights, drag sideways"
+        className="relative mt-10 cursor-grab touch-pan-y overflow-hidden select-none data-[dragging]:cursor-grabbing"
+        style={
+          {
+            height: RAIL_TOP + 256 + 48,
+            "--rail-s": `max(${CARD_MIN_W + RAIL_GAP}px, calc((100vw + 60px) / 7))`,
+            "--rail-w": `min(${CARD_MAX_W}px, calc(var(--rail-s) - ${RAIL_GAP}px))`,
+          } as CSSProperties
+        }
       >
-        <div className="flex w-max gap-[18px] pb-12">
-          {[0, 1, 2].map((copy) => (
+        {cards.map((card, i) => {
+          const u = i - (cards.length - 1) / 2;
+          const { lift, h } = archAt(u);
+          return (
             <div
-              key={copy}
-              className="flex shrink-0 gap-[18px]"
-              aria-hidden={copy !== 1 || undefined}
-              inert={copy !== 1 || undefined}
+              key={i}
+              className="absolute left-1/2 will-change-transform"
+              style={{
+                top: RAIL_TOP,
+                width: "var(--rail-w)",
+                height: h,
+                transform: `translate3d(calc(${u} * var(--rail-s) - var(--rail-w) / 2), ${lift}px, 0)`,
+              }}
             >
-              {cards}
+              {card}
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
       <div className="wrap relative flex items-center justify-center gap-6 pb-14 md:pb-16">
