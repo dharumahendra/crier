@@ -11,6 +11,7 @@ export function usePortfolio(intervalMs = 20_000) {
   const { data } = useSnapshot(intervalMs);
   const [balances, setBalances] = useState<Map<string, Balance> | null>(null);
   const [error, setError] = useState(false);
+  const [at, setAt] = useState<number | null>(null);
   const owner = publicKey?.toBase58() ?? null;
   const markets = useMemo(() => (data?.calls ?? []).map((c) => c.market).join(","), [data]);
 
@@ -19,6 +20,7 @@ export function usePortfolio(intervalMs = 20_000) {
     try {
       setBalances(await fetchBalances(connection, getClients(), publicKey, markets.split(",")));
       setError(false);
+      setAt(Math.floor(Date.now() / 1000));
     } catch {
       setError(true);
     }
@@ -37,5 +39,5 @@ export function usePortfolio(intervalMs = 20_000) {
 
   const positions = useMemo(() => (data && balances ? positionsFor(data.calls, balances) : null), [data, balances]);
   const totals = useMemo(() => (positions ? portfolioTotals(positions) : null), [positions]);
-  return { owner, positions, totals, error, reload: load, loading: !!owner && positions === null && !error };
+  return { owner, positions, totals, error, at, reload: load, loading: !!owner && positions === null && !error };
 }

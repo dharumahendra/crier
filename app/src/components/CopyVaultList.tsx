@@ -5,6 +5,7 @@ import type { CopyVaultDto } from "@/app/api/copy/vaults/route";
 import { HOUSE_CALLER } from "@/lib/env";
 import { shortAddr } from "./format";
 import { useActiveWallet } from "@/wallet/WalletContext";
+import { Icon } from "./ui";
 
 const n2 = (raw: string) => (Number(raw) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
@@ -34,23 +35,29 @@ export function CopyVaultList() {
   }, [me]);
   if (!rows?.length) return null;
   return (
-    <div className="mt-5 border-t border-white/10 pt-4" data-testid="copy-vaults">
-      <p className="font-mono text-[11px] tracking-[0.12em] text-paper/60 uppercase">Copying</p>
-      <ul className="mt-2 space-y-1.5 text-[14px]">
+    <section aria-label="Copy vaults" className="rounded-[22px] bg-char p-6" data-testid="copy-vaults">
+      <p className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.16em] text-[#6fd39b] uppercase">
+        <Icon name="play" className="h-4 w-4" /> Copy vault{rows.length > 1 ? "s" : ""}
+      </p>
+      <ul className="mt-2 divide-y divide-white/10">
         {rows.map((v) => (
-          <li key={v.address}>
-            <Link href={`/u/${v.caller}`} className="flex items-center justify-between gap-3 hover:text-accent">
-              <span className="truncate">
-                {v.caller === HOUSE_CALLER ? "Crier house" : shortAddr(v.caller)} · {v.fade ? "Fade" : "Back"} {n2(v.amountPerCall)}
-                {!v.active && " · paused"}
-              </span>
-              <span className="num shrink-0 text-paper/70">
-                {v.open} open · {n2(v.idle)} idle
-              </span>
+          <li key={v.address} className="py-3">
+            <p className="text-[18px] font-semibold">
+              {v.active ? "Copying" : "Paused"} {v.caller === HOUSE_CALLER ? "Crier house" : shortAddr(v.caller)}
+            </p>
+            <p className="sr-only">
+              {v.caller === HOUSE_CALLER ? "Crier house" : shortAddr(v.caller)} · {v.fade ? "Fade" : "Back"} {n2(v.amountPerCall)}
+              {!v.active && " · paused"}
+            </p>
+            <p className="num mt-1 font-mono text-[11px] tracking-[0.1em] text-paper/55 uppercase" aria-hidden>
+              {v.fade ? "Fade" : "Back"} {n2(v.amountPerCall)} per call · {n2(v.idle)} idle · {v.open} open
+            </p>
+            <Link href={`/u/${v.caller}#copy`} className="press mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/30 px-4 text-[14px] font-semibold hover:bg-white/10">
+              Manage: pause, add, withdraw <Icon name="chevronRight" className="h-4 w-4" />
             </Link>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

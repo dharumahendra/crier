@@ -81,6 +81,7 @@ test.describe("settle", () => {
       await expect(page.getByTestId("claim-all")).toBeEnabled({ timeout: 120_000 });
       await expect(page.getByTestId("claimable-total")).not.toContainText(/^0\.00/);
       await page.getByTestId("claim-all").click();
+      await page.getByTestId("claim-confirm").click();
       await expect(page.getByTestId("claim-sheet")).toContainText(/Claimed \d+ calls?/, { timeout: 180_000 });
       await page.getByRole("button", { name: "Done" }).click();
       await expect(page.getByTestId("claim-all")).toContainText("Nothing to claim", { timeout: 60_000 });
