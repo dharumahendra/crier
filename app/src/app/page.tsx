@@ -5,7 +5,6 @@ import { sortFeed } from "@crier/core";
 import { useLivePrice, useNow, useSnapshot } from "@/components/hooks";
 import { hms } from "@/components/format";
 import { ArrowRight, ArrowUpRight, Asterisk, Kicker, Megaphone } from "@/components/ui";
-import { TradeTape } from "@/components/TradeTape";
 import { useFollowing } from "@/components/Follow";
 import { rankCallers, seasonOf } from "@/lib/season";
 import { Hero } from "@/components/landing/Hero";
@@ -261,7 +260,6 @@ export default function Home() {
 
   return (
     <>
-      <TradeTape />
       <SeasonBanner season={season} now={now} />
       <Hero
         featured={featured}

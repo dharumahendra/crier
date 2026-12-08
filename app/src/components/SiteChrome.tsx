@@ -50,6 +50,8 @@ function MakeCallButton({ className = "", full = false }: { className?: string; 
   );
 }
 
+const BANNER_KEY = "crier:devnet-banner-closed";
+
 const isActive = (path: string, href: string) => !href.startsWith("/#") && path.startsWith(href);
 
 /**
@@ -65,13 +67,26 @@ export function SiteChrome() {
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false);
   const claimable = usePortfolio(30_000).totals?.claimable ?? 0;
+  // Devnet banner: slides up while scrolling down, back down on any scroll up.
+  // Closing it lasts for this browser session; the DEVNET pill and the footer disclaimer stay.
+  const [bannerAway, setBannerAway] = useState(false);
+  const [bannerClosed, setBannerClosed] = useState(false);
+  useEffect(() => setBannerClosed(sessionStorage.getItem(BANNER_KEY) === "1"), []);
 
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 80);
+    let last = window.scrollY;
+    const on = () => {
+      const y = window.scrollY;
+      setScrolled(y > 80);
+      if (y <= 8) setBannerAway(false);
+      else if (Math.abs(y - last) > 4) setBannerAway(y > last);
+      last = y;
+    };
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
+  const bannerShown = !bannerClosed && !bannerAway;
   useEffect(() => setMenu(false), [path]);
   // The open menu locks the page behind it.
   useEffect(() => {
@@ -91,10 +106,12 @@ export function SiteChrome() {
 
   return (
     <>
+      {!bannerClosed && (
       <div
         role="note"
         data-testid="devnet-banner"
-        className="sticky top-0 z-50 bg-ink font-mono text-[12px] tracking-[0.04em] text-paper sm:text-[13px]"
+        aria-hidden={bannerAway || undefined}
+        className={`sticky top-0 z-50 bg-ink font-mono text-[12px] tracking-[0.04em] text-paper transition-transform duration-300 ease-out motion-reduce:transition-none sm:text-[13px] ${bannerAway ? "-translate-y-full" : "translate-y-0"}`}
       >
         <div className="wrap flex h-8 items-center justify-between gap-4">
           <span className="flex min-w-0 items-center gap-2 truncate">
@@ -106,10 +123,27 @@ export function SiteChrome() {
               <span className="uppercase">devnet only</span> — mUSDC has no real value. Not financial advice.
             </span>
           </span>
-          <FundsLink />
+          <span className="flex shrink-0 items-center gap-3">
+            <FundsLink />
+            <button
+              type="button"
+              aria-label="Close the devnet notice"
+              data-testid="devnet-banner-close"
+              onClick={() => {
+                sessionStorage.setItem(BANNER_KEY, "1");
+                setBannerClosed(true);
+              }}
+              className="-mr-1.5 grid h-7 w-7 place-items-center rounded-full text-paper/70 hover:bg-white/10 hover:text-paper"
+            >
+              <Close className="h-3.5 w-3.5" />
+            </button>
+          </span>
         </div>
       </div>
-      <header className={`sticky top-8 z-40 border-b transition-[border-color,background-color] duration-200 ${tone} ${edge}`}>
+      )}
+      <header
+        className={`sticky z-40 border-b transition-[top,border-color,background-color] duration-300 ease-out motion-reduce:transition-none ${bannerShown ? "top-8" : "top-0"} ${tone} ${edge}`}
+      >
         <div className={`wrap flex items-center justify-between gap-4 transition-[padding] duration-200 ${scrolled ? "py-2 lg:py-3" : "py-3 lg:py-[18px]"}`}>
           <div className="flex items-center gap-12 xl:gap-16">
             <Link href="/" aria-label="Crier home" className="shrink-0">

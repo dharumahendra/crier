@@ -23,22 +23,15 @@ test("B5 profile shows score pills", async ({ page }) => {
   await expect(pills).toContainText("Contrarian");
 });
 
-// A2: the tape shows on the home page when the last day had enough trades, and items open their call.
-test("A2 trade tape", async ({ page, request }) => {
+// A2: the recent-trades feed behind the call pages. The home page no longer shows a tape row.
+test("A2 recent trades feed", async ({ page, request }) => {
   const r = await request.get("/api/activity/recent");
   expect(r.ok()).toBeTruthy();
   const tape = await r.json();
   expect(Array.isArray(tape.items)).toBe(true);
   await page.goto("/");
-  if (tape.lastDay < 3 || tape.items.length === 0) {
-    await expect(page.getByTestId("trade-tape")).toHaveCount(0);
-    return;
-  }
-  const first = page.getByTestId("trade-tape").getByTestId("tape-item").first();
-  await expect(first).toContainText(/backed|faded|sold|flipped/);
-  await expect(first).toHaveAttribute("href", /^\/c\/\w+$/);
+  await expect(page.getByTestId("trade-tape")).toHaveCount(0);
 });
-
 test("A2 recent trades on a call page", async ({ page, request }) => {
   const tape = await (await request.get("/api/activity/recent")).json();
   test.skip(tape.items.length === 0, "no recent trades on devnet");

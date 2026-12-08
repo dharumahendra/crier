@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { CallView } from "@crier/core";
 import { callerName } from "@/components/CallRow";
 import { hms, usd } from "@/components/format";
@@ -54,7 +54,67 @@ export interface HeroProps {
   now: number;
 }
 
+/**
+ * The card rail scrolls sideways at every width: touch and trackpads natively, a mouse by
+ * dragging. It opens centred. A drag that moved the rail does not count as a click.
+ */
+function useDragRail() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    let start: { x: number; left: number } | null = null;
+    let moved = false;
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      start = { x: e.clientX, left: el.scrollLeft };
+      moved = false;
+    };
+    const move = (e: PointerEvent) => {
+      if (!start) return;
+      const dx = e.clientX - start.x;
+      if (!moved && Math.abs(dx) < 6) return;
+      if (!moved) {
+        moved = true;
+        el.setPointerCapture(e.pointerId);
+        el.dataset.dragging = "1";
+      }
+      el.scrollLeft = start.left - dx;
+    };
+    const up = (e: PointerEvent) => {
+      if (!start) return;
+      start = null;
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      delete el.dataset.dragging;
+    };
+    const click = (e: MouseEvent) => {
+      if (!moved) return;
+      e.preventDefault();
+      e.stopPropagation();
+      moved = false;
+    };
+    const noGhost = (e: DragEvent) => e.preventDefault(); // links and images would start a native drag
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("click", click, true);
+    el.addEventListener("dragstart", noGhost);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      el.removeEventListener("click", click, true);
+      el.removeEventListener("dragstart", noGhost);
+    };
+  }, []);
+  return ref;
+}
+
 export function Hero({ featured, second, settled, next, quote, season, btc, btcHistory, traders, now }: HeroProps) {
+  const rail = useDragRail();
   const spark = btcHistory ? sparkPath(btcHistory.slice(-60), 120, 46) : null;
   const yes = featured?.yesPrice ?? 0.5;
   const win = settled ? (settled.outcome === "yes" ? settled.initialPriceBps / 10_000 : 1 - settled.initialPriceBps / 10_000) : null;
@@ -91,9 +151,13 @@ export function Hero({ featured, second, settled, next, quote, season, btc, btcH
         </svg>
       </div>
 
-      {/* Card rail: centred and cut at both edges on desktop, swipeable on phones. */}
-      <div className="no-scrollbar relative mt-10 overflow-x-auto md:overflow-hidden">
-        <div className="flex w-max snap-x gap-[18px] px-5 pb-12 md:relative md:left-1/2 md:-translate-x-1/2 md:px-0">
+      {/* Card rail: opens centred, scrolls sideways (swipe, trackpad or drag). */}
+      <div
+        ref={rail}
+        aria-label="Highlights, scroll sideways"
+        className="no-scrollbar relative mt-10 cursor-grab touch-pan-x touch-pan-y overflow-x-auto overscroll-x-contain select-none max-md:snap-x max-md:snap-mandatory data-[dragging]:cursor-grabbing"
+      >
+        <div className="mx-auto flex w-max gap-[18px] px-5 pb-12 md:px-8">
           <Card i={0} className="bg-accent text-ink" href={featured ? `/c/${featured.address}` : "/new"} label={featured?.headline ?? "Make a call"}>
             <p className={`${tag} text-right font-bold`}>{featured ? `${featured.asset} / USD` : "Your call"}</p>
             <p className={`display mt-auto leading-none tracking-[-0.07em] ${!featured || usd(featured.target).length <= 5 ? "text-[48px]" : usd(featured.target).length <= 6 ? "text-[38px]" : "text-[30px]"}`}>
