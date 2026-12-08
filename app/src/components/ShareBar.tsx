@@ -119,13 +119,14 @@ export function ShareBar({ call, url, split }: { call: CallView; url: string; sp
               {phoenix.maxLeverage}x leverage.
             </p>
           )}
-          <p className="flex gap-2">
-            <Icon name="warning" className="h-5 w-5 shrink-0 text-rust" />
-            Phoenix is a real perpetuals exchange on Solana mainnet. Trades there use real money and are not part of this devnet demo.
+          <p className="flex gap-2 font-medium text-rust">
+            <Icon name="external" className="h-5 w-5 shrink-0" />
+            This opens Phoenix on Mainnet. Real money. Crier isn’t responsible.
           </p>
+          <p className="mt-1 pl-7 text-ink-soft">Phoenix is a perpetuals exchange on Solana mainnet; trades there are not part of this devnet demo.</p>
           <div className="mt-3 flex gap-2">
-            <a href={`https://www.phoenix.trade/${symbol}`} target="_blank" rel="noreferrer" className="press rounded-full bg-ink px-4 py-2 font-semibold text-paper">
-              Open Phoenix ↗
+            <a href={`https://www.phoenix.trade/${symbol}`} target="_blank" rel="noreferrer" className="press rounded-full border-2 border-rust px-4 py-2 font-semibold text-rust hover:bg-rust hover:text-paper">
+              Continue ↗
             </a>
             <button type="button" onClick={() => setPhoenixOpen(false)} className="press rounded-full px-4 py-2 hover:bg-ink/10">
               Stay here

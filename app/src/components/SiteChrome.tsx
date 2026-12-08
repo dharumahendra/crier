@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { WalletChip } from "@/wallet/WalletChip";
 import { useActiveWallet } from "@/wallet/WalletContext";
-import { ArrowUpRight, Close, Logo, Star } from "./ui";
+import { ArrowUpRight, Close, Icon, Logo, Star } from "./ui";
 import { useLivePrice, useNow } from "./hooks";
 import { usd } from "./format";
 import { NetworkSwitch } from "./NetworkSwitch";
@@ -145,8 +145,53 @@ export function SiteChrome() {
           </div>
         </div>
       </header>
+      <GlobalBars />
       {menu && <MobileMenu claimable={claimable} onClose={() => setMenu(false)} />}
     </>
+  );
+}
+
+/**
+ * C6 global states under the navbar (z:45): wallet setting up, and the RPC
+ * busy bar when the chain snapshot stops refreshing.
+ */
+function GlobalBars() {
+  const w = useActiveWallet();
+  const [rpcDown, setRpcDown] = useState(false);
+  useEffect(() => {
+    let fails = 0;
+    const on = (e: Event) => {
+      const ok = (e as CustomEvent<{ ok: boolean }>).detail.ok;
+      fails = ok ? 0 : fails + 1;
+      setRpcDown(fails >= 2); // one miss is noise; two in a row is a busy RPC
+    };
+    window.addEventListener("crier:rpc", on);
+    return () => window.removeEventListener("crier:rpc", on);
+  }, []);
+  const settingUp = w.signer.kind !== "pending" && !!w.publicKey && (w.status === "loading" || w.status === "funding") && !w.balances;
+  if (!settingUp && !rpcDown) return null;
+  return (
+    <div className="relative z-[45]">
+      {settingUp && (
+        <div role="status" className="drop-in bg-paper-deep" data-testid="bar-setting-up">
+          <p className="wrap flex items-center gap-3 py-2.5 text-[15px] font-medium">
+            <Icon name="spinner" className="h-4 w-4 shrink-0" />
+            {w.status === "funding" ? "Getting test funds… this takes a few seconds on devnet." : "Setting up your wallet… this takes a few seconds on devnet."}
+          </p>
+        </div>
+      )}
+      {rpcDown && (
+        <div role="alert" className="drop-in bg-fade text-ink" data-testid="bar-rpc-busy">
+          <div className="wrap flex flex-wrap items-center gap-3 py-2.5 text-[15px] font-medium">
+            <Icon name="wifiOff" className="h-5 w-5 shrink-0" />
+            <span className="flex-1">Devnet RPC is busy. Prices may be stale — we’ll keep retrying.</span>
+            <button type="button" onClick={() => window.dispatchEvent(new Event("crier:rpc-retry"))} className="press min-h-10 rounded-full border-2 border-ink px-4 text-[14px] font-semibold hover:bg-ink hover:text-paper">
+              Retry now
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

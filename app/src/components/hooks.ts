@@ -16,14 +16,22 @@ export function useSnapshot(intervalMs = 15_000) {
       if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
       setData(j);
       setError(null);
+      window.dispatchEvent(new CustomEvent("crier:rpc", { detail: { ok: true } }));
     } catch (e) {
       setError((e as Error).message);
+      // C6: the RPC-busy bar listens for this.
+      window.dispatchEvent(new CustomEvent("crier:rpc", { detail: { ok: false } }));
     }
   }, []);
   useEffect(() => {
     void load();
     const t = setInterval(load, intervalMs);
-    return () => clearInterval(t);
+    const retry = () => void load();
+    window.addEventListener("crier:rpc-retry", retry);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("crier:rpc-retry", retry);
+    };
   }, [load, intervalMs]);
   return { data, error, reload: load };
 }

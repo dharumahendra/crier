@@ -31,10 +31,11 @@ import { OddsBar } from "./OddsBar";
 import { ShareActions, useShare } from "./ShareBar";
 import { TxSheet, type TxState } from "./TxSheet";
 import { toast } from "./Toast";
-import { ArrowRight } from "./ui";
+import { ArrowRight, Icon } from "./ui";
 
 const PRESETS = [1, 5, 20];
 const fmtTok = (raw: bigint | number) => toUsdc(raw).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const n2 = (v: number) => (Math.ceil(v * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const cents = (p: number) => `${Math.round(p * 100)}¢`;
 const money = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
@@ -458,15 +459,23 @@ export function TradePanel({
                         : `${side === "yes" ? "Back" : "Fade"} for ${money(amountNum > 0 ? amountNum : 0)}`))}
           </button>
           {ready && lowFunds && (
-            <button
-              type="button"
-              data-testid="trade-topup"
-              disabled={wallet.status === "funding"}
-              onClick={() => void wallet.topUp()}
-              className={`${big} mt-2 border border-ink/40 hover:bg-ink/10`}
-            >
-              {wallet.status === "funding" ? "Sending test funds…" : "Get devnet test funds"}
-            </button>
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border-2 border-ink bg-paper px-4 py-3 text-ink" data-testid="low-funds">
+              <Icon name="coins" className="h-5 w-5 shrink-0" />
+              <span className="min-w-0 flex-1 text-[15px] font-medium">
+                {lowUsdc && wallet.balances
+                  ? `You need ${n2(amountNum - wallet.balances.usdc)} more mUSDC for this trade.`
+                  : "You need a little devnet SOL for the network fee."}
+              </span>
+              <button
+                type="button"
+                data-testid="trade-topup"
+                disabled={wallet.status === "funding"}
+                onClick={() => void wallet.topUp()}
+                className="press min-h-10 rounded-full border-2 border-ink px-4 text-[14px] font-semibold hover:bg-ink hover:text-paper disabled:opacity-40"
+              >
+                {wallet.status === "funding" ? "Sending…" : "Get test funds"}
+              </button>
+            </div>
           )}
           {wallet.error && (ready ? lowFunds : wallet.status === "error") && (
             <p className="mt-2 text-center text-[13px] text-rust" data-testid="wallet-error">
