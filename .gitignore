@@ -41,3 +41,21 @@ Thumbs.db
 # Locally installed agent skills (not part of Crier)
 .agents/
 skills-lock.json
+
+# Local working files (planning, pitch, design, media): kept on disk, not part of the repo
+CLAUDE.md
+docs/ideation/
+docs/superpowers/
+docs/design/
+docs/launch-kit.md
+docs/submission.md
+docs/pitch-video-script.md
+docs/pitch-video-editing-guide.md
+docs/stale-log.md
+docs/project-description.md
+docs/project-description-short.md
+docs/technical-architecture.md
+docs/technical-pitch-script.md
+design/
+video/
+*.mp4
