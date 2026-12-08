@@ -4,8 +4,6 @@
  * through the Pyth Receiver with full Wormhole verification, then call
  * resolve_call_exact in the same batch. The program re-checks everything.
  */
-import { Wallet } from "@coral-xyz/anchor";
-import { PythSolanaReceiver } from "@pythnetwork/pyth-solana-receiver";
 import type { Connection, Keypair } from "@solana/web3.js";
 import { buildResolveExactIx, type CallAccount, type Clients } from "@crier/core";
 import { fetchFirstUpdateAfter } from "./exactPrice";
@@ -26,6 +24,9 @@ export async function resolveExact(p: {
     return "no-update";
   }
   try {
+    // Loaded only when needed: the Pyth SDK pulls its own web3.js/anchor stack.
+    const { Wallet } = await import("@coral-xyz/anchor");
+    const { PythSolanaReceiver } = await import("@pythnetwork/pyth-solana-receiver");
     const receiver = new PythSolanaReceiver({ connection: p.conn, wallet: new Wallet(p.keeper) });
     const builder = receiver.newTransactionBuilder({ closeUpdateAccounts: true });
     await builder.addPostPriceUpdates([update.data]);
