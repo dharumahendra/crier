@@ -7,7 +7,6 @@ import { sideFromBalance, thesisMatches } from "@/lib/takes";
 
 /** B4 storage. thesis:<call> (verified against the on-chain hash), takes:<call> (newest first, max 200). */
 export const MAX_TAKES = 200;
-export const REPORTS_TO_HIDE = 3;
 export const ADMIN_WALLETS = new Set((process.env.ADMIN_WALLETS ?? "").split(",").map((s) => s.trim()).filter(Boolean));
 
 export interface Take {
@@ -83,11 +82,18 @@ export async function listTakes(call: string): Promise<Take[]> {
   });
 }
 
-/** A take hides itself after REPORTS_TO_HIDE reports from different IPs. */
-export async function reportTake(call: string, id: string, ip: string): Promise<void> {
-  const kv = getKv();
-  if (!(await kv.setNx(`report:${call}:${id}:${ip}`, "1", 30 * 86_400))) return;
-  if ((await kv.incr(`reports:${call}:${id}`, 30 * 86_400)) >= REPORTS_TO_HIDE) await kv.sadd(`takes:hidden:${call}`, id);
+/** The take with this id (hidden or not), for its author. */
+export async function findTake(call: string, id: string): Promise<Take | null> {
+  const raw = await getKv().lrange(`takes:${call}`, 0, MAX_TAKES - 1);
+  for (const r of raw) {
+    try {
+      const t = JSON.parse(r) as Take;
+      if (t.id === id) return t;
+    } catch {
+      /* skip */
+    }
+  }
+  return null;
 }
 
 export async function hideTake(call: string, id: string): Promise<void> {

@@ -75,9 +75,18 @@ export function Takes({ call, social, onPosted }: { call: CallView; social: Soci
       setBusy(false);
     }
   };
+  const [reportError, setReportError] = useState<string | null>(null);
   const report = async (id: string) => {
-    setReported((s) => new Set(s).add(id));
-    await fetch("/api/takes", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: call.address, id }) }).catch(() => {});
+    setReportError(null);
+    try {
+      const signed = await signAction(wallet, "report-take", { call: call.address, id });
+      const r = await fetch("/api/takes", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(signed) });
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`);
+      setReported((s) => new Set(s).add(id));
+      onPosted(); // reload: the take may now be hidden
+    } catch (e) {
+      setReportError((e as Error).message);
+    }
   };
 
   return (
@@ -141,6 +150,11 @@ export function Takes({ call, social, onPosted }: { call: CallView; social: Soci
         </div>
       )}
 
+      {reportError && (
+        <p role="alert" className="mt-4 text-[14px] text-rust" data-testid="report-error">
+          {reportError}
+        </p>
+      )}
       {takes.length === 0 ? (
         <p className="mt-6 text-[16px] text-ink-soft">{open ? "No takes yet. Say why you backed or faded." : "No takes on this call."}</p>
       ) : (
@@ -157,8 +171,8 @@ export function Takes({ call, social, onPosted }: { call: CallView; social: Soci
                 </span>
               </div>
               <p className="mt-2 text-[16px] leading-snug whitespace-pre-line">{t.text}</p>
-              {t.wallet !== me && (
-                <button type="button" onClick={() => report(t.id)} disabled={reported.has(t.id)} className="mt-1 text-[12px] text-muted hover:text-rust disabled:opacity-60">
+              {t.wallet !== me && me && (
+                <button type="button" title="Traders on this call can report; 3 reports hide a take." onClick={() => report(t.id)} disabled={reported.has(t.id)} className="mt-1 text-[12px] text-muted hover:text-rust disabled:opacity-60">
                   {reported.has(t.id) ? "Reported" : "Report"}
                 </button>
               )}

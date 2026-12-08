@@ -32,6 +32,7 @@ import { connectErrorText, isConnectError, resolveSigner, type Signer } from "./
 import { signOnDevnet, type AdapterLike } from "./devnetSign";
 import bs58 from "bs58";
 import { signDetachedBase58 } from "@crier/core";
+import { signAction } from "@/lib/signed";
 
 /** "pending": the visitor picked a wallet that is not connected (yet); nothing signs. */
 export type WalletKind = Signer["kind"];
@@ -209,12 +210,15 @@ function Inner({ children }: { children: ReactNode }) {
     const k = `crier-kind:${kind}:${address}`;
     if (sessionStorage.getItem(k)) return;
     sessionStorage.setItem(k, "1");
-    void fetch("/api/wallet-kind", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ wallet: address, kind }),
-    }).catch(() => {});
-  }, [address, kind, status]);
+    void (async () => {
+      // The instant wallet proves itself with a silent signature; a real wallet is not prompted.
+      const body =
+        kind === "burner" && burner
+          ? await signAction({ publicKey: burner.publicKey, signMessage: async (m) => signDetachedBase58(m, burner.secretKey) }, "wallet-kind", { kind: "burner" })
+          : { wallet: address, kind };
+      await fetch("/api/wallet-kind", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    })().catch(() => {});
+  }, [address, kind, status, burner]);
 
   // A connected wallet that drops (locked, account switched, extension closed) is
   // deselected by wallet-adapter; say so instead of quietly trading with the burner.

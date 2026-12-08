@@ -134,12 +134,13 @@ export function getStats(): Promise<StatsDto> {
     let connected = 0;
     const kinds = new Map<string, "burner" | "connected">();
     for (const w of t.traders) {
-      if ((await store.get(`wkind:connected:${w}`)) > 0) {
-        connected++;
-        kinds.set(w, "connected");
-      } else if ((await store.get(`wkind:burner:${w}`)) > 0) {
+      // The burner tag is signed by the wallet itself; the connected one is not, so burner wins.
+      if ((await store.get(`wkind:burner:${w}`)) > 0) {
         burner++;
         kinds.set(w, "burner");
+      } else if ((await store.get(`wkind:connected:${w}`)) > 0) {
+        connected++;
+        kinds.set(w, "connected");
       }
     }
     const vaults = await withRpc((c) => fetchCopyVaults(c, {})).catch(() => []);
