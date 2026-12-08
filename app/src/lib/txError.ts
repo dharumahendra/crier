@@ -38,5 +38,10 @@ export function friendlyError(e: unknown): string {
   if (pm) return FRIENDLY[pm.name] ?? `pm-AMM refused the trade (${pm.name}).`;
   const crier = t.match(/Error Code: (\w+)\. Error Number: \d+\. Error Message: ([^\n.]+)/);
   if (crier) return `${crier[2]}.`;
+  // Unrecognised: keep the whole text (logs included) in the console for support.
+  if (typeof console !== "undefined") console.error(t);
+  // web3.js puts the reason on a "Message:" line after "Simulation failed.".
+  const reason = t.match(/^Message: (.+)$/m)?.[1]?.trim();
+  if (reason) return reason.replace(/^Transaction simulation failed: /, "Simulation failed: ");
   return e instanceof Error ? e.message.split("\n")[0] : "Something went wrong. Try again.";
 }

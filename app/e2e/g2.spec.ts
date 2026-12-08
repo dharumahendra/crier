@@ -39,6 +39,9 @@ test("G2 caller stakes on their own call", async ({ page }, info) => {
 test("G2 copy vault lifecycle on a caller profile", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "one chain run per suite");
   test.setTimeout(6 * 60_000);
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/429|Failed to load resource/.test(m.text())) console.log(`[browser] ${m.text().slice(0, 600)}`);
+  });
   await page.goto(`/u/${HOUSE}`);
   await engage(page);
   await expect(page.getByTestId("wallet-chip")).toContainText("mUSDC", { timeout: 120_000 });
