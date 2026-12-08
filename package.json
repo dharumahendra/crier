@@ -11,5 +11,10 @@
     "test": "pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
     "lint": "pnpm -r --if-present lint"
+  },
+  "pnpm": {
+    "overrides": {
+      "@solana/web3.js": "1.99.0"
+    }
   }
 }
