@@ -87,6 +87,12 @@ async function botLoop() {
           callback_query?: { id: string; data?: string; message?: { chat: { id: number; type: string } } };
         }[];
       };
+      if (!j.ok) {
+        // 401: wrong TELEGRAM_BOT_TOKEN; 409: a webhook or a second instance is reading updates.
+        log("bot_api_error", { status: r.status });
+        await new Promise((res) => setTimeout(res, 5_000));
+        continue;
+      }
       for (const u of j.result ?? []) {
         offset = u.update_id + 1;
         const q = u.callback_query;
