@@ -74,13 +74,22 @@ export function SiteChrome() {
   useEffect(() => setBannerClosed(sessionStorage.getItem(BANNER_KEY) === "1"), []);
 
   useEffect(() => {
-    let last = window.scrollY;
+    // `peak` is the lowest point reached since the last scroll up. The banner comes back only
+    // after a real scroll up (24px), so a small layout shift while content loads does not count.
+    let peak = window.scrollY;
     const on = () => {
       const y = window.scrollY;
       setScrolled(y > 80);
-      if (y <= 8) setBannerAway(false);
-      else if (Math.abs(y - last) > 4) setBannerAway(y > last);
-      last = y;
+      if (y <= 8) {
+        peak = y;
+        setBannerAway(false);
+      } else if (y > peak) {
+        peak = y;
+        if (y > 40) setBannerAway(true);
+      } else if (peak - y > 24) {
+        peak = y;
+        setBannerAway(false);
+      }
     };
     on();
     window.addEventListener("scroll", on, { passive: true });
