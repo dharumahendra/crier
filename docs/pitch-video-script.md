@@ -1,6 +1,6 @@
 # Crier: Pitch Video Script (max 7 min)
 
-Voice-over only, about 880 words, roughly 6:30–6:50 at a relaxed pace. Generate each numbered part as its own clip so it can be retimed against the footage. Recording and editing instructions live in `docs/pitch-video-editing-guide.md`; the part numbers match its scene numbers.
+Voice-over only, about 810 words: roughly 5:50 of speech, 6:30–6:50 once the pauses for footage are in. Generate each numbered part as its own clip so it can be retimed against the footage. Recording and editing instructions live in `docs/pitch-video-editing-guide.md`; the part numbers match its scene numbers.
 
 ---
 
