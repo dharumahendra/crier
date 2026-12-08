@@ -23,7 +23,7 @@ const SOL = 0.1;
 const USDC = 600;
 
 async function main() {
-  const [out, base = "https://crier-sol.vercel.app"] = process.argv.slice(2);
+  const [out, base = "https://crier.trade"] = process.argv.slice(2);
   if (!out) throw new Error("Usage: e2e-burner.ts <out.json> [baseUrl]");
   const { connection, wallet } = setup();
   // mUSDC may come from another wallet (the drip stock); SOL and fees from CRIER_KEYPAIR.

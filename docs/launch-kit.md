@@ -6,10 +6,10 @@ The PREDICTSpark bounty weighs on-chain traction most: users, trades, volume and
 
 | Use | Link |
 |---|---|
-| Live board | https://crier-sol.vercel.app/#live |
-| Make a call | https://crier-sol.vercel.app/new |
-| Callers leaderboard | https://crier-sol.vercel.app/callers |
-| Traction (public) | https://crier-sol.vercel.app/stats |
+| Live board | https://crier.trade/#live |
+| Make a call | https://crier.trade/new |
+| Callers leaderboard | https://crier.trade/callers |
+| Traction (public) | https://crier.trade/stats |
 | Open on a phone inside Solflare | `https://solflare.com/ul/v1/browse/<call link, URL-encoded>?ref=<call link, URL-encoded>` |
 
 Every call page has its own share card; a link to one specific call converts better than the home page.
@@ -37,7 +37,7 @@ Every call page has its own share card; a link to one specific call converts bet
 
 **Asking someone to be a caller**
 
-> Got a price view on SOL or BTC? Put it on-chain in one signature: https://crier-sol.vercel.app/new. You earn 1% of every trade on your call, and your record is public. Devnet, test money only.
+> Got a price view on SOL or BTC? Put it on-chain in one signature: https://crier.trade/new. You earn 1% of every trade on your call, and your record is public. Devnet, test money only.
 
 ## Do not
 

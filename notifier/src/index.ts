@@ -19,7 +19,7 @@ const RPC = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 if (/mainnet/i.test(RPC)) throw new Error("Crier notifier is devnet only.");
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 if (!TOKEN) throw new Error("Set TELEGRAM_BOT_TOKEN");
-const SITE = (process.env.SITE_URL ?? "https://crier-sol.vercel.app").replace(/\/$/, "");
+const SITE = (process.env.SITE_URL ?? "https://crier.trade").replace(/\/$/, "");
 const POLL_MS = 30_000;
 
 const connection = new Connection(RPC, { commitment: "confirmed" });

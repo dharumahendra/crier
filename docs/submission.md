@@ -1,8 +1,8 @@
 # Submission kit
 
-Everything needed to submit Crier and record the demo. Numbers marked _update_ must be refreshed from https://crier-sol.vercel.app/stats right before submitting.
+Everything needed to submit Crier and record the demo. Numbers marked _update_ must be refreshed from https://crier.trade/stats right before submitting.
 
-- Live app (devnet): https://crier-sol.vercel.app
+- Live app (devnet): https://crier.trade
 - Repo: https://github.com/dharumahendra/crier
 - Video: _link after upload_
 - Tracks: Main track; Bounty "Best use of the pm-AMM" (PREDICTSpark)
@@ -35,7 +35,7 @@ Distribution is a link: anyone who opens it gets a funded devnet test wallet and
 - The caller PDA is `market.authority`. Only the program can resolve, and only from a Pyth price published inside `[end_ts, end_ts + max_publish_delay]`, so no one can submit an outcome.
 - Quotes mirror pm-AMM's accrual (`compute_accrual`). Reserves are stored as of `last_accrual_ts`, and the naive SDK recipe drifts by up to about 31% on idle markets; Crier's `quoteBuy` matches devnet simulations.
 - Sells are quoted by simulating the swap, because the SDK's estimator is USDC-in only.
-- On-chain traction (devnet, _update_ from https://crier-sol.vercel.app/stats): **_N_ independent trades from _N_ wallets** (plus _N_ trades by the Crier team and by callers on their own calls, labelled). Every trade is listed on `/stats` with its explorer link and downloadable as JSON from `/api/stats/trades`, with the team's wallets named, so the numbers can be checked against the chain.
+- On-chain traction (devnet, _update_ from https://crier.trade/stats): **_N_ independent trades from _N_ wallets** (plus _N_ trades by the Crier team and by callers on their own calls, labelled). Every trade is listed on `/stats` with its explorer link and downloadable as JSON from `/api/stats/trades`, with the team's wallets named, so the numbers can be checked against the chain.
 
 ## Why Solana
 
@@ -79,7 +79,7 @@ Record on the phone (Solflare browser) and the desktop. Keep the devnet banner v
 | 1:30–2:00 | A call that just ended: keeper resolves it, "Call hit/missed", then Claim | "When time is up, the keeper settles it from Pyth within seconds. Anyone can, it's permissionless. Winners claim." |
 | 2:00–2:25 | `/u/<me>`: record, fees, Withdraw. Then `/callers` | "Every trade paid me 1%. My record is written by the program, so followers know who to trust." |
 | 2:25–2:50 | `/stats`, then Solana Explorer showing a swap and a resolve | "Everything here is on-chain: calls, trades, volume, fees, all on pm-AMM." |
-| 2:50–3:00 | Logo + URL | "Crier. Back it or fade it. crier-sol.vercel.app" |
+| 2:50–3:00 | Logo + URL | "Crier. Back it or fade it. crier.trade" |
 
 ## Posts to share (copy and edit)
 

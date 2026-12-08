@@ -1,7 +1,7 @@
 /**
  * D1 season prizes in test mUSDC (devnet only, no real value).
  *
- *   SITE_URL=https://crier-sol.vercel.app CRIER_KEYPAIR=<payer keypair> pnpm tsx season-payout.ts --season 2026-11-30           # dry run
+ *   SITE_URL=https://crier.trade CRIER_KEYPAIR=<payer keypair> pnpm tsx season-payout.ts --season 2026-11-30           # dry run
  *   ... --apply                                                                                                                # send
  *
  * Reads the frozen standings from GET /api/season?id=<monday>, pays the top 3
@@ -21,7 +21,7 @@ const arg = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : null)
 const apply = args.includes("--apply");
 const id = arg("--season");
 const skip = new Set((arg("--skip") ?? "").split(",").filter(Boolean));
-const site = process.env.SITE_URL ?? "https://crier-sol.vercel.app";
+const site = process.env.SITE_URL ?? "https://crier.trade";
 
 interface Frozen {
   season: { id: string; start: number; end: number };

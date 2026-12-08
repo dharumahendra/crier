@@ -52,7 +52,7 @@ A bug that needs a fix rather than a rollback is fixed forward: same upgrade pat
 
 ## Current setup (2026-12-06)
 
-- **App on Vercel:** https://crier-sol.vercel.app (project `app`, root directory `app`). Production env: `NEXT_PUBLIC_SITE_URL`, `RPC_URL` (Helius devnet), `RPC_FALLBACK_URLS`, `RELAYER_SECRET_KEY`, `DRIP_SECRET_KEY`. Rate limits and daily budgets are shared across instances through Upstash Redis (`UPSTASH_REDIS_REST_URL`/`TOKEN`, free plan).
+- **App on Vercel:** https://crier.trade (project `app`, root directory `app`; `www.crier.trade` 308-redirects to the apex; `crier-sol.vercel.app` still serves the same deployment so older links keep working). DNS for `crier.trade` is at Hostinger: `A @ 76.76.21.21`, `CNAME www cname.vercel-dns.com`. Production env: `NEXT_PUBLIC_SITE_URL`, `RPC_URL` (Helius devnet), `RPC_FALLBACK_URLS`, `RELAYER_SECRET_KEY`, `DRIP_SECRET_KEY`. Rate limits and daily budgets are shared across instances through Upstash Redis (`UPSTASH_REDIS_REST_URL`/`TOKEN`, free plan).
 - **Keeper on Railway:** service `@crier/keeper` with `HOUSE_CALLS=1`. It costs about $0.05/day (~160 MB RAM).
 - Moved to a new Railway account on 7 Dec 2026 (project `crier-project`, id `1d2ff5f4-…`). Only the keeper moved; the app runs on Vercel. Nothing to migrate besides config: calls, caller records and fees live on-chain, and the keeper is stateless (house-call pacing is read from chain).
 
