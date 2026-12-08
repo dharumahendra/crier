@@ -88,6 +88,18 @@ Assets: SOL and BTC (the devnet sponsor feeds that update often enough for a liv
 
 Method: `app/e2e/perf.spec.ts`. UAT findings and fixes: [`docs/uat.md`](docs/uat.md). Live traction: [`/stats`](https://crier.trade/stats).
 
+## Traction (devnet, 8 Dec 2026 15:10 UTC)
+
+Counted from the chain by `scripts/traction.ts`: every successful pm-AMM swap on a market created by a Crier call.
+
+| | Calls | Trades | Volume (mUSDC) | Traders |
+|---|---|---|---|---|
+| Everything | 124 (110 settled, 69 callers) | 166 | 1,673 | 58 |
+| Excluding the Crier team's wallets | 55 callers | 110 | 1,452 | 45 |
+| of which independent (not the caller on their own call) | | 43 | 1,157 | 19 |
+
+"Crier team's wallets" are the 19 wallets in `BUILDER_WALLETS` (house caller, service and test wallets) (listed at [`/api/stats/trades`](https://crier.trade/api/stats/trades)). End-to-end test wallets were identified by their "E2E" thesis text; test wallets that never posted a thesis cannot be told apart from users, so the non-team numbers are an upper bound. Creator fees paid to callers so far: about 16.7 mUSDC.
+
 ## Next (not in this submission)
 
 - **Stake bonus:** today a hit returns the stake and a miss forfeits it; paying a hit caller a bonus from the forfeited pool needs an economic design first.
