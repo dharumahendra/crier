@@ -4,7 +4,7 @@ import { MemoryKv, type CallView } from "@crier/core";
 import { diffSnapshots, ENDING_SECS } from "../src/events";
 import { recipientsFor, K } from "../src/recipients";
 import { messageFor } from "../src/messages";
-import { handleCommand } from "../src/bot";
+import { handleCallback, handleCommand } from "../src/bot";
 
 const NOW = 1_800_000_000;
 const call = (address: string, over: Partial<CallView> = {}): CallView =>
@@ -58,40 +58,72 @@ describe("recipientsFor", () => {
     expect(await who("call_resolved")).toEqual(["HOLD"]);
     expect(await who("call_resolved")).toEqual([]);
   });
-});
 
-describe("messageFor", () => {
-  it("tells a winner how much to claim", () => {
-    const c = call("x", { phase: "resolved", outcome: "yes" });
-    expect(messageFor({ type: "call_resolved", call: c }, "https://s", { holding: { yes: 12.5, no: 0 } })).toContain("You won 12.50 mUSDC. Claim it: https://s/me");
-    expect(messageFor({ type: "call_resolved", call: c }, "https://s", { holding: { yes: 0, no: 4 } })).toContain("missed");
-    expect(messageFor({ type: "call_created", call: call("x") }, "https://s", {})).toContain("42% YES");
+  it("skips a chat muted for 24 hours", async () => {
+    const { kv, holdings } = await setup();
+    await kv.setStr(K.muted("2"), "1", 86_400);
+    const r = await recipientsFor(kv, { type: "call_ending", call: call("y") }, holdings);
+    expect(r.map((x) => x.wallet)).toEqual(["FOL"]);
   });
 });
 
+describe("messageFor", () => {
+  const c = call("x", { phase: "resolved", outcome: "yes", endTs: 1_796_745_600 }); // Dec 8 2026, 16:00 UTC
+  it("settled RIGHT: what the side pays, with Claim now and Open call", () => {
+    const m = messageFor({ type: "call_resolved", call: c }, "https://s", { holding: { yes: 120, no: 0 } });
+    expect(m.text).toContain("<b>Settled: SOL above $60.00 by Dec 8 — RIGHT</b>");
+    expect(m.text).toContain("Your ↑ Back 120 pays 120.00 mUSDC.");
+    expect(m.buttons).toEqual([[{ text: "Claim now", url: "https://s/me" }, { text: "Open call", url: "https://s/c/x" }]]);
+  });
+  it("settled WRONG: settled at 0, with Open call", () => {
+    const m = messageFor({ type: "call_resolved", call: c }, "https://s", { holding: { yes: 0, no: 10 } });
+    expect(m.text).toContain("— WRONG</b>");
+    expect(m.text).toContain("Your ↓ Fade 10 settled at 0.");
+    expect(m.buttons).toEqual([[{ text: "Open call", url: "https://s/c/x" }]]);
+  });
+  it("new call keeps its odds and escapes HTML", () => {
+    const m = messageFor({ type: "call_created", call: call("x", { headline: "SOL <b>" }) }, "https://s", {});
+    expect(m.text).toContain("42% YES");
+    expect(m.text).toContain("SOL &lt;b&gt;");
+  });
+});
 describe("handleCommand", () => {
   it("links with a one-time code, follows, lists and stops", async () => {
     const kv = new MemoryKv();
     const wallet = Keypair.generate().publicKey.toBase58();
     const caller = Keypair.generate().publicKey.toBase58();
-    expect(await handleCommand(kv, "c1", "/follow " + caller)).toContain("Link your wallet first");
+    expect((await handleCommand(kv, "c1", "/follow " + caller)).text).toContain("Link your wallet first");
     await kv.setStr(K.linkCode("abc"), wallet, 600);
-    expect(await handleCommand(kv, "c1", "/start abc")).toContain("Linked to");
-    expect(await handleCommand(kv, "c2", "/start abc")).toContain("expired");
+    const linked = await handleCommand(kv, "c1", "/start abc");
+    expect(linked.text).toContain("<b>Linked to");
+    expect(linked.text).toContain("Devnet only — mUSDC has no real value.");
+    expect(linked.buttons).toEqual([[{ text: "Mute 24h", data: "mute" }, { text: "Unlink", data: "unlink" }]]);
+    expect((await handleCommand(kv, "c2", "/start abc")).text).toContain("expired");
     expect(await kv.smembers(K.linked)).toEqual([wallet]);
-    expect(await handleCommand(kv, "c1", `/follow ${caller}`)).toContain("Following");
+    expect((await handleCommand(kv, "c1", `/follow ${caller}`)).text).toContain("Following");
     expect(await kv.smembers(K.followersOf(caller))).toEqual([wallet]);
-    expect(await handleCommand(kv, "c1", "/list")).toContain("You follow 1");
-    expect(await handleCommand(kv, "c1", "/follow nope")).toContain("Usage");
-    expect(await handleCommand(kv, "c1", "/stop")).toContain("Stopped");
+    expect((await handleCommand(kv, "c1", "/list")).text).toContain("You follow 1");
+    expect((await handleCommand(kv, "c1", "/follow nope")).text).toContain("Usage");
+    expect((await handleCommand(kv, "c1", "/stop")).text).toContain("Stopped");
     expect(await kv.smembers(K.linked)).toEqual([]);
     expect(await kv.getStr(K.chatOf(wallet))).toBeNull();
   });
 
+  it("Mute 24h and Unlink buttons", async () => {
+    const kv = new MemoryKv();
+    const wallet = Keypair.generate().publicKey.toBase58();
+    await kv.setStr(K.linkCode("q"), wallet, 600);
+    await handleCommand(kv, "c3", "/start q");
+    expect(await handleCallback(kv, "c3", "mute")).toContain("Muted for 24 hours");
+    expect(await kv.getStr(K.muted("c3"))).toBe("1");
+    expect(await handleCallback(kv, "c3", "unlink")).toContain("Unlinked");
+    expect(await kv.smembers(K.linked)).toEqual([]);
+  });
+
   it("puts a chat on the mainnet waitlist from the Mainnet popup deep link", async () => {
     const kv = new MemoryKv();
-    expect(await handleCommand(kv, "c9", "/start mainnet")).toContain("mainnet opens");
+    expect((await handleCommand(kv, "c9", "/start mainnet")).text).toContain("mainnet opens");
     expect(await kv.smembers(K.mainnetWaitlist)).toEqual(["c9"]);
-    expect(await handleCommand(kv, "c9", "/start mainnet")).toContain("already on the list");
+    expect((await handleCommand(kv, "c9", "/start mainnet")).text).toContain("already on the list");
   });
 });

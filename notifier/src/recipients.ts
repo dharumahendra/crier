@@ -13,6 +13,8 @@ export const K = {
   /** Chats that asked to hear when mainnet opens (Mainnet popup, `/start mainnet`). */
   mainnetWaitlist: "tg:mainnet-waitlist",
   sent: (type: string, call: string, wallet: string) => `tgsent:${type}:${call}:${wallet}`,
+  /** "Mute 24h" button: set with a 24 h TTL. */
+  muted: (chat: string) => `tg:muted:${chat}`,
 };
 
 export interface Recipient {
@@ -45,7 +47,7 @@ export async function recipientsFor(
     const wanted = e.type === "call_created" ? follower : e.type === "call_ending" ? holds || follower : holds;
     if (!wanted) continue;
     const chat = await kv.getStr(K.chatOf(wallet));
-    if (!chat) continue;
+    if (!chat || (await kv.getStr(K.muted(chat)))) continue;
     // At most one message per wallet, call and event type.
     if (!(await kv.setNx(K.sent(e.type, e.call.address, wallet), "1", 14 * 86_400))) continue;
     out.push({ wallet, chat, holding: h, follower });

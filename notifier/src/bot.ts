@@ -1,6 +1,7 @@
 import { PublicKey } from "@solana/web3.js";
 import type { KvStore } from "@crier/core";
 import { K } from "./recipients";
+import { esc, type Reply } from "./messages";
 
 const HELP = [
   "Crier alerts (Solana devnet, test mUSDC).",
@@ -20,14 +21,53 @@ const isKey = (s: string | undefined): s is string => {
 };
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
-/** One bot command from one chat; returns the reply text. */
-export async function handleCommand(kv: KvStore, chat: string, text: string): Promise<string> {
+const MUTE_SECS = 86_400;
+
+/** "Linked" card with Mute 24h and Unlink buttons. */
+const linkedReply = (wallet: string): Reply => ({
+  text: `✅ <b>Linked to ${short(wallet)}</b>\nYou’ll get settle results, claimables and new calls from callers you follow. Devnet only — mUSDC has no real value.\n\n${esc(HELP)}`,
+  buttons: [
+    [
+      { text: "Mute 24h", data: "mute" },
+      { text: "Unlink", data: "unlink" },
+    ],
+  ],
+});
+
+async function unlink(kv: KvStore, chat: string, wallet: string) {
+  await kv.del(K.chatOf(wallet));
+  await kv.del(K.walletOf(chat));
+  await kv.srem(K.linked, wallet);
+}
+
+/** One inline-button press; returns the text to show. */
+export async function handleCallback(kv: KvStore, chat: string, data: string): Promise<string> {
+  const wallet = await kv.getStr(K.walletOf(chat));
+  if (!wallet) return "This chat is not linked.";
+  if (data === "mute") {
+    await kv.setStr(K.muted(chat), "1", MUTE_SECS);
+    return "Muted for 24 hours. Alerts come back on their own.";
+  }
+  if (data === "unlink") {
+    await unlink(kv, chat, wallet);
+    return "Unlinked. Send /start with a new link from your portfolio to turn alerts back on.";
+  }
+  return "Unknown button.";
+}
+
+/** One bot command from one chat. */
+export async function handleCommand(kv: KvStore, chat: string, text: string): Promise<Reply> {
+  const r = await commandText(kv, chat, text);
+  return typeof r === "string" ? { text: esc(r) } : r;
+}
+
+async function commandText(kv: KvStore, chat: string, text: string): Promise<string | Reply> {
   const [cmdRaw, arg] = text.trim().split(/\s+/, 2);
   const cmd = cmdRaw.replace(/@\w+$/, "").toLowerCase();
   const wallet = await kv.getStr(K.walletOf(chat));
 
   if (cmd === "/start") {
-    if (!arg) return wallet ? `Linked to ${short(wallet)}.\n\n${HELP}` : HELP;
+    if (!arg) return wallet ? linkedReply(wallet) : HELP;
     if (arg === "mainnet") {
       const added = await kv.sadd(K.mainnetWaitlist, chat);
       return added
@@ -46,16 +86,14 @@ export async function handleCommand(kv: KvStore, chat: string, text: string): Pr
     await kv.setStr(K.chatOf(linked), chat);
     await kv.setStr(K.walletOf(chat), linked);
     await kv.sadd(K.linked, linked);
-    return `Linked to ${short(linked)}. You will hear when your calls are ending or settled, and when callers you follow post.\n\n${HELP}`;
+    return linkedReply(linked);
   }
   if (cmd === "/help") return HELP;
   if (!wallet) return "Link your wallet first: open your Crier portfolio and tap Notify me on Telegram.";
 
   switch (cmd) {
     case "/stop":
-      await kv.del(K.chatOf(wallet));
-      await kv.del(K.walletOf(chat));
-      await kv.srem(K.linked, wallet);
+      await unlink(kv, chat, wallet);
       return "Stopped. This chat is unlinked; send /start with a new link to turn alerts back on.";
     case "/list": {
       const f = await kv.smembers(K.followingBy(wallet));

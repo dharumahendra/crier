@@ -11,9 +11,9 @@ import { createServer } from "node:http";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { createClients, fetchBalances, fetchSnapshot, MemoryKv, UpstashKv, type KvStore } from "@crier/core";
 import { diffSnapshots, type NotifierState } from "./events";
-import { messageFor, type Holding } from "./messages";
+import { messageFor, type Holding, type Reply } from "./messages";
 import { recipientsFor } from "./recipients";
-import { handleCommand } from "./bot";
+import { handleCallback, handleCommand } from "./bot";
 
 const RPC = process.env.RPC_URL ?? "https://api.devnet.solana.com";
 if (/mainnet/i.test(RPC)) throw new Error("Crier notifier is devnet only.");
@@ -34,8 +34,11 @@ const log = (evt: string, data: Record<string, unknown> = {}) => console.log(JSO
 const api = (method: string, body: unknown) =>
   fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-async function send(chat: string, text: string) {
-  const r = await api("sendMessage", { chat_id: chat, text, disable_web_page_preview: true }).catch(() => null);
+async function send(chat: string, msg: Reply) {
+  const reply_markup = msg.buttons
+    ? { inline_keyboard: msg.buttons.map((row) => row.map((b) => ("url" in b ? { text: b.text, url: b.url } : { text: b.text, callback_data: b.data }))) }
+    : undefined;
+  const r = await api("sendMessage", { chat_id: chat, text: msg.text, parse_mode: "HTML", disable_web_page_preview: true, reply_markup }).catch(() => null);
   if (r?.status === 403) log("chat_blocked", { chat }); // user blocked the bot: /stop will clean up on their side
   else if (!r?.ok) log("send_fail", { chat, status: r?.status });
 }
@@ -75,10 +78,25 @@ async function botLoop() {
   let offset = Number((await kv.getStr("notifier:offset")) ?? 0);
   for (;;) {
     try {
-      const r = await api("getUpdates", { offset, timeout: 30, allowed_updates: ["message"] });
-      const j = (await r.json()) as { ok: boolean; result?: { update_id: number; message?: { chat: { id: number; type: string }; text?: string } }[] };
+      const r = await api("getUpdates", { offset, timeout: 30, allowed_updates: ["message", "callback_query"] });
+      const j = (await r.json()) as {
+        ok: boolean;
+        result?: {
+          update_id: number;
+          message?: { chat: { id: number; type: string }; text?: string };
+          callback_query?: { id: string; data?: string; message?: { chat: { id: number; type: string } } };
+        }[];
+      };
       for (const u of j.result ?? []) {
         offset = u.update_id + 1;
+        const q = u.callback_query;
+        if (q) {
+          const chat = q.message?.chat;
+          const text = chat?.type === "private" && q.data ? await handleCallback(kv, String(chat.id), q.data) : "Not available here.";
+          await api("answerCallbackQuery", { callback_query_id: q.id, text }).catch(() => null);
+          if (chat?.type === "private") await send(String(chat.id), { text });
+          continue;
+        }
         const m = u.message;
         if (!m?.text || m.chat.type !== "private" || !m.text.startsWith("/")) continue;
         const reply = await handleCommand(kv, String(m.chat.id), m.text);
