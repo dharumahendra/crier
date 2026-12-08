@@ -74,26 +74,42 @@ export function SiteChrome() {
   useEffect(() => setBannerClosed(sessionStorage.getItem(BANNER_KEY) === "1"), []);
 
   useEffect(() => {
-    // `peak` is the lowest point reached since the last scroll up. The banner comes back only
-    // after a real scroll up (24px), so a small layout shift while content loads does not count.
-    let peak = window.scrollY;
+    // Direction comes from the user's own input (wheel, finger, keys), not from scrollY:
+    // scroll anchoring moves scrollY on its own when content above the fold changes height.
+    const away = (v: boolean) => (v && window.scrollY <= 40 ? undefined : setBannerAway(v));
     const on = () => {
       const y = window.scrollY;
       setScrolled(y > 80);
-      if (y <= 8) {
-        peak = y;
-        setBannerAway(false);
-      } else if (y > peak) {
-        peak = y;
-        if (y > 40) setBannerAway(true);
-      } else if (peak - y > 24) {
-        peak = y;
-        setBannerAway(false);
-      }
+      if (y <= 8) setBannerAway(false);
     };
-    on();
+    const wheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 2) return;
+      away(e.deltaY > 0);
+    };
+    let touchY: number | null = null;
+    const touchStart = (e: TouchEvent) => (touchY = e.touches[0]?.clientY ?? null);
+    const touchMove = (e: TouchEvent) => {
+      const y = e.touches[0]?.clientY;
+      if (touchY === null || y === undefined || Math.abs(y - touchY) < 12) return;
+      away(y < touchY); // finger moving up scrolls the page down
+      touchY = y;
+    };
+    const key = (e: KeyboardEvent) => {
+      if (["ArrowDown", "PageDown", "End", " "].includes(e.key)) away(true);
+      else if (["ArrowUp", "PageUp", "Home"].includes(e.key)) away(false);
+    };
+    window.addEventListener("wheel", wheel, { passive: true });
+    window.addEventListener("touchstart", touchStart, { passive: true });
+    window.addEventListener("touchmove", touchMove, { passive: true });
+    window.addEventListener("keydown", key);    on();
     window.addEventListener("scroll", on, { passive: true });
-    return () => window.removeEventListener("scroll", on);
+    return () => {
+      window.removeEventListener("scroll", on);
+      window.removeEventListener("wheel", wheel);
+      window.removeEventListener("touchstart", touchStart);
+      window.removeEventListener("touchmove", touchMove);
+      window.removeEventListener("keydown", key);
+    };
   }, []);
   const bannerShown = !bannerClosed && !bannerAway;
   useEffect(() => setMenu(false), [path]);
