@@ -5,7 +5,8 @@ import { checkSigned } from "@/lib/server/signed";
 
 export const dynamic = "force-dynamic";
 
-const BOT = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, "") ?? "";
+// Trim: values pasted into a dashboard or piped from a shell can carry a BOM, spaces or a newline.
+const BOT = (process.env.TELEGRAM_BOT_USERNAME ?? "").replace(/^\uFEFF/, "").trim().replace(/^@/, "");
 
 /** A3: ?wallet= → whether alerts are available and whether this wallet is linked. */
 export async function GET(req: Request) {
